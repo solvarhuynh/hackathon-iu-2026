@@ -1,0 +1,870 @@
+import { useState, useEffect, useMemo } from "react";
+import {
+  BrainCircuit,
+  ArrowUpRight,
+  BadgeCheck,
+  ChartNoAxesColumn,
+  CircleCheck,
+  CircleAlert,
+  Download,
+  FileJson2,
+  Wallet,
+  Trash2,
+  ScanLine,
+  Search,
+  Upload,
+  FileCheck2,
+  Clock3,
+  Layers3,
+  Scissors,
+  ArrowRight,
+  Maximize2,
+  ArrowUp,
+} from "lucide-react";
+import {
+  api,
+  fmt,
+  pc,
+  state,
+  date,
+  hue,
+  area,
+  readFile,
+  download,
+  errorText,
+  qualities,
+  type RecordRow,
+  type Report,
+  type Placement,
+  type Input,
+  type Job,
+  type Variant,
+  type Info,
+} from "./domain";
+import { Board, Shape } from "./Board";
+
+export function Metrics({ job, view }: { job: Job; view: Variant }) {
+  const pcUsed = view.util * 100;
+  return (
+    <div className="stats">
+      <article
+        className="glass stat"
+        title={
+          fmt((view.util * job.data.L * job.data.W) / 1e6, 3) + " m² đã dùng"
+        }
+      >
+        <div>
+          <label>Tận dụng vải</label>
+          <strong>
+            {fmt(pcUsed, 2)}
+            <small>%</small>
+          </strong>
+        </div>
+        <svg className="ring" viewBox="0 0 46 46">
+          <circle cx="23" cy="23" r="18" pathLength="100" />
+          <circle
+            cx="23"
+            cy="23"
+            r="18"
+            pathLength="100"
+            style={{ strokeDasharray: pcUsed + " 100" }}
+          />
+          <path d="m17 23 4 4 8-9" />
+        </svg>
+      </article>
+      <article className="glass stat" title={fmt(view.n * job.m) + " mảnh rập"}>
+        <div>
+          <label>Bộ hoàn chỉnh</label>
+          <strong>
+            {fmt(view.n)} <small>bộ</small>
+          </strong>
+        </div>
+        <div className="badge sky">
+          <Layers3 />
+        </div>
+      </article>
+      <article
+        className="glass stat"
+        title={pc(1 - view.util) + " diện tích vải"}
+      >
+        <div>
+          <label>Diện tích thừa</label>
+          <strong>
+            {fmt(view.WA / 1e6, 3)} <small>m²</small>
+          </strong>
+        </div>
+        <div className="badge peach">
+          <Scissors />
+        </div>
+      </article>
+      <article className="glass stat" title={job.results.length + " phương án"}>
+        <div>
+          <label>Thời gian chạy</label>
+          <strong>
+            {fmt(job.elapsed, 2)} <small>giây</small>
+          </strong>
+        </div>
+        <div className="badge mint">
+          <Clock3 />
+        </div>
+      </article>
+    </div>
+  );
+}
+export function Compare({
+  job,
+  index,
+  choose,
+  onExpand,
+  wide = false,
+}: {
+  job: Job;
+  index: number;
+  choose: (i: number) => void;
+  onExpand?: () => void;
+  wide?: boolean;
+}) {
+  const box = job.results.find((r) => r.mode === 0);
+  const rows = job.results.map((r, i) => ({ r, i }));
+  const compact = !wide && rows.length > 5;
+  // Keep the reference, the current selection and the winner in view.
+  const order = compact
+    ? [...rows].sort((a, b) => b.r.n - a.r.n || a.i - b.i)
+    : rows;
+  const keep = new Set(
+    [job.best, index, job.results.findIndex((r) => r.mode === 0)].filter(
+      (i) => i >= 0,
+    ),
+  );
+  for (const { i } of order) {
+    if (keep.size >= 5) break;
+    keep.add(i);
+  }
+  const visible = compact ? order.filter(({ i }) => keep.has(i)) : order;
+  const exportTable = () =>
+    download(
+      "seamnest.csv",
+      "\uFEFFPhương án,Bộ,Tận dụng (%),WA (mm2),Khe (mm),Giây khi ghi nhận\n" +
+        job.results
+          .map((r) =>
+            [
+              '"' + r.title.replaceAll('"', '""') + '"',
+              r.n,
+              (r.util * 100).toFixed(4),
+              r.WA.toFixed(4),
+              r.minGap,
+              r.elapsed,
+            ].join(","),
+          )
+          .join("\n"),
+      "text/csv",
+    );
+  return (
+    <section className="glass panel">
+      <div className="title">
+        <h2>
+          <ChartNoAxesColumn />
+          So sánh phương án
+        </h2>
+        <button onClick={exportTable} title="Tải bảng CSV" className="link">
+          <Download />
+          CSV
+        </button>
+      </div>
+      <div className="chart">
+        {visible.map(({ r, i }) => (
+          <button
+            className={
+              "bar-row " +
+              (i === index ? "chosen " : "") +
+              (i === job.best ? "winner" : "")
+            }
+            key={i}
+            onClick={() => choose(i)}
+            aria-pressed={i === index}
+          >
+            <span>
+              {r.title}
+              {i === job.best && <BadgeCheck size={16} />}
+            </span>
+            <div className="bar">
+              <i style={{ width: Math.max(0.3, r.util * 100) + "%" }} />
+            </div>
+            <b>{pc(r.util)}</b>
+            <em>{r.n} bộ</em>
+          </button>
+        ))}
+      </div>
+      {box && (
+        <div className="hint success">
+          <ArrowUp /> {job.results[job.best].n - box.n} bộ so với xếp hộp bao
+        </div>
+      )}
+      {compact && onExpand && (
+        <button className="link all-results" onClick={onExpand}>
+          Xem cả {rows.length} phương án <ArrowRight />
+        </button>
+      )}
+      {wide && (
+        <>
+          <div className="tablebox">
+            <table>
+              <thead>
+                <tr>
+                  <th>Phương án</th>
+                  <th>Số bộ</th>
+                  <th>Vải thừa (m²)</th>
+                  <th>Ghép cặp</th>
+                  <th>Lấp khe</th>
+                  <th>Thời điểm</th>
+                </tr>
+              </thead>
+              <tbody>
+                {job.results.map((r, i) => (
+                  <tr key={i}>
+                    <td>
+                      <button className="link" onClick={() => choose(i)}>
+                        {r.title}
+                      </button>
+                    </td>
+                    <td>{r.n}</td>
+                    <td>{fmt(r.WA / 1e6, 4)}</td>
+                    <td>{r.pairs}</td>
+                    <td>{r.filled}</td>
+                    <td>{fmt(r.elapsed, 2)} s</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {job.skipped.map((s, i) => (
+            <p className="note" key={i}>
+              {s.title} · {s.reason}
+            </p>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+export function Economics({ job, view }: { job: Job; view: Variant }) {
+  const [price, setPrice] = useState(
+    () => localStorage.getItem("seam-price") || "",
+  );
+  const [batch, setBatch] = useState("280");
+  const ref = job.results.find((r) => r.mode === 0);
+  const count = +batch;
+  const diff = ref ? (ref.WA - view.WA) / 1e6 : 0;
+  const saved =
+    ref?.n && view.n > 0 && count > 0
+      ? Math.ceil(count / ref.n) - Math.ceil(count / view.n)
+      : null;
+  return (
+    <section className="glass panel">
+      <div className="title">
+        <h2>
+          <Wallet />
+          Hiệu quả sản xuất
+        </h2>
+        <span
+          className="chip subtle"
+          title="So với hộp bao, tính theo số tấm nguyên và chưa trừ giá trị vải dư."
+        >
+          Ước tính
+        </span>
+      </div>
+      <div className="fields">
+        <label>
+          Đơn hàng (bộ)
+          <input
+            type="number"
+            min={1}
+            max={100000000}
+            value={batch}
+            onChange={(e) => setBatch(e.target.value)}
+          />
+        </label>
+        <label>
+          Giá vải (đ/m²)
+          <input
+            type="number"
+            value={price}
+            min={0}
+            placeholder="Nhập đơn giá"
+            onChange={(e) => {
+              setPrice(e.target.value);
+              localStorage.setItem("seam-price", e.target.value);
+            }}
+          />
+        </label>
+      </div>
+      {!ref ? (
+        <p className="note">Cần có phương án hộp bao để so sánh.</p>
+      ) : (
+        <>
+          <div className="kv">
+            <span>Vải thừa giảm trên mỗi tấm</span>
+            <b>{fmt(diff, 3)} m²</b>
+          </div>
+          <div className="kv">
+            <span>Vải nguyên khổ cuối tấm</span>
+            <b>{fmt(job.data.L - view.used, 1)} mm</b>
+          </div>
+          {saved !== null && Number.isSafeInteger(count) && count <= 1e8 ? (
+            <>
+              <div className="kv">
+                <span>Chênh lệch số tấm cần mua</span>
+                <b>{fmt(saved)} tấm</b>
+              </div>
+              <div className="benefit">
+                {saved < 0 ? "Chi phí tăng" : "Chi phí giảm"}{" "}
+                <strong>
+                  {price && +price >= 0 && +price < 1e12
+                    ? fmt(
+                        ((Math.abs(saved) * job.data.L * job.data.W) / 1e6) *
+                          +price,
+                      ) + " đ"
+                    : "—"}
+                </strong>
+              </div>
+            </>
+          ) : (
+            <p className="note">
+              Cần số bộ nguyên dương và hai phương án đủ bộ.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+export function Pieces({
+  data,
+  select,
+  active,
+}: {
+  data: Input;
+  select?: (v: string) => void;
+  active?: string;
+}) {
+  return (
+    <section className="glass panel">
+      <h2>
+        <Layers3 />
+        Chi tiết bộ rập <span className="chip">{data.pieces.length} loại</span>
+      </h2>
+      <div className="pieces">
+        {data.pieces.map((p, i) => (
+          <button
+            key={p.id}
+            disabled={!select}
+            className={active === p.id ? "active" : ""}
+            onClick={() => select?.(active === p.id ? "" : p.id)}
+          >
+            <Shape piece={p} color={hue(i)} />
+            <span>
+              <b>{p.id}</b>
+              <small>
+                {p.radius
+                  ? "R " + p.radius + " mm"
+                  : p.vertices!.length + " đỉnh"}{" "}
+                · {fmt(area(p))} mm²
+              </small>
+            </span>
+            <em>×{p.quantity}</em>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+export function Performance({ job, info }: { job?: Job | null; info: Info }) {
+  const m = info.training;
+  const ev = info.evaluation;
+  return (
+    <div className="flow">
+      <div className="duo">
+        <section className="glass panel">
+          <h2>
+            <BrainCircuit />
+            Thứ tự AI đề xuất
+          </h2>
+          {job?.choice.ai ? (
+            <>
+              {job.choice.order.map((id, i) => (
+                <div className="rank" key={id}>
+                  <span className="chip">{i + 1}</span>
+                  <b>{info.modes[id]}</b>
+                  <em title="Chênh lệch dự đoán so với xếp từng bộ, tính theo điểm phần trăm">
+                    {job.choice.gain[id - 1] > 0 ? "+" : ""}
+                    {fmt(job.choice.gain[id - 1], 2)} đpt
+                  </em>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p className="note">Đang dùng thuật toán hình học.</p>
+          )}
+        </section>
+        <section className="glass panel">
+          <h2>
+            <ScanLine />
+            Cận trên của sơ đồ
+          </h2>
+          {job && (
+            <>
+              <div className="kv">
+                <span>Diện tích một bộ</span>
+                <b>{fmt(job.area, 2)} mm²</b>
+              </div>
+              <div className="kv">
+                <span>Chỉ tính diện tích</span>
+                <b>
+                  {fmt(Math.floor((job.data.L * job.data.W) / job.area))} bộ
+                </b>
+              </div>
+              <div className="kv">
+                <span>Tính thêm khe cắt</span>
+                <b>{fmt(job.bound)} bộ</b>
+              </div>
+              <div className="kv">
+                <span>Đã xếp được</span>
+                <b>{job.results[job.best]?.n ?? 0} bộ</b>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+      {m && (
+        <section className="glass panel">
+          <div className="title">
+            <h2>
+              <ChartNoAxesColumn />
+              Tỷ lệ tận dụng vải trung bình
+            </h2>
+            <span className="chip sky">XGBoost</span>
+          </div>
+          {[
+            "Một cách cố định",
+            "Lượt đầu do AI chọn",
+            "Tốt nhất trong ba cách",
+            ...(ev?.comparison ? ["Bản trước"] : []),
+            ...(ev ? ["Cân bằng"] : []),
+          ].map((text, i) => {
+            const pct = [
+              m.single[m.trainBest - 1],
+              m.ai,
+              m.best3,
+              ...(ev?.comparison ? [ev.comparison.previousMeanUtil] : []),
+              ev?.meanUtil ?? 0,
+            ][i];
+            return (
+              <div
+                className={
+                  "rank benchmark" +
+                  (ev && text === "Cân bằng" ? " winner" : "")
+                }
+                key={text}
+              >
+                <span>{text}</span>
+                <div className="bar">
+                  <i style={{ width: pct + "%" }} />
+                </div>
+                <b>{fmt(pct, 2)}%</b>
+              </div>
+            );
+          })}
+          <div className="kv">
+            <span>AI chọn đúng hoặc đồng hạng tốt nhất</span>
+            <b>
+              {m.top1}/{m.holdout}
+            </b>
+          </div>
+          {ev && (
+            <div className="kv">
+              <span>Sơ đồ hợp lệ</span>
+              <b>
+                {ev.valid}/{ev.count}
+              </b>
+            </div>
+          )}
+          {ev?.comparison && (
+            <div className="kv">
+              <span>Tổng vải thừa giảm so với bản trước</span>
+              <b>{fmt(ev.comparison.savedWA, 2)} m²</b>
+            </div>
+          )}
+        </section>
+      )}
+      <details className="glass panel methodology">
+        <summary>Phương pháp và nguồn dữ liệu</summary>
+        {m && (
+          <p className="note">
+            {m.train} mẫu huấn luyện · {m.holdout} mẫu đánh giá · 16 đặc trưng
+            hình học và 6 đặc trưng xếp thử. Hai phiên bản dùng chung tập đánh
+            giá. Đã thử tham số tìm kiếm trên 48 mẫu. Chưa có điểm trên bộ test
+            ẩn.
+          </p>
+        )}
+        {ev && (
+          <p className="note">
+            Chế độ Cân bằng xếp thêm bộ trên {ev.better} mẫu so với ba cách khởi
+            tạo. Thời gian dài nhất {fmt(ev.maxSeconds, 2)} giây.
+          </p>
+        )}
+        <p className="note">
+          AI dự đoán mức tăng so với xếp từng bộ, tính bằng điểm phần trăm. Bộ
+          kiểm tra hình học xác nhận tọa độ. Codex hỗ trợ nghiên cứu, thiết kế,
+          lập trình và kiểm thử.
+        </p>
+        <div className="tools wrap">
+          {[
+            ["Dữ liệu IU", "https://github.com/miqua2308/ITHackathon"],
+            ["Sparrow", "https://arxiv.org/abs/2509.13329"],
+            ["Scanline", "https://doi.org/10.1016/j.ejor.2022.03.034"],
+          ].map(([a, b]) => (
+            <a
+              className="link"
+              key={a}
+              href={b}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {a}
+              <ArrowUpRight />
+            </a>
+          ))}
+        </div>
+      </details>
+    </div>
+  );
+}
+export function Library({
+  info,
+  load,
+  locked,
+  fail,
+}: {
+  info: Info;
+  load: (data: Input, name: string) => void;
+  locked: boolean;
+  fail: (s: string) => void;
+}) {
+  const [search, setSearch] = useState(""),
+    [name, setName] = useState("set_000000"),
+    [data, setData] = useState<Input>();
+  const list = useMemo(
+    () =>
+      info.samples.filter((v) =>
+        v.includes(search.toLowerCase().replace(".json", "")),
+      ),
+    [info, search],
+  );
+  useEffect(() => {
+    let active = true;
+    setData(undefined);
+    if (name)
+      api<Input>("sample/" + name)
+        .then((v) => {
+          if (active) setData(v);
+        })
+        .catch((e) => fail(errorText(e)));
+    return () => {
+      active = false;
+    };
+  }, [name, fail]);
+  return (
+    <div className="library">
+      <section className="glass panel">
+        <div className="title">
+          <h2>
+            <FileJson2 />
+            Mẫu IU
+          </h2>
+          <span className="chip">{list.length} tệp</span>
+        </div>
+        <label className="search">
+          <Search />
+          <input
+            aria-label="Tìm mẫu"
+            placeholder="Tên hoặc số thứ tự"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              const first = info.samples.find((s) =>
+                s.includes(e.target.value.toLowerCase().replace(".json", "")),
+              );
+              setName(first || "");
+            }}
+          />
+        </label>
+        <div className="list">
+          {list.map((f) => (
+            <button
+              key={f}
+              className={f === name ? "active" : ""}
+              onClick={() => setName(f)}
+            >
+              <FileJson2 />
+              {f}.json
+              <ArrowRight />
+            </button>
+          ))}
+          {!list.length && <p className="note">Không tìm thấy mẫu.</p>}
+        </div>
+      </section>
+      <div className="flow">
+        {data && (
+          <>
+            <section className="glass panel">
+              <div className="title">
+                <h2>{name}.json</h2>
+                <div className="tools">
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      download(name + ".json", JSON.stringify(data))
+                    }
+                  >
+                    <Download />
+                    JSON
+                  </button>
+                  <button
+                    className="btn primary"
+                    disabled={locked}
+                    onClick={() => load(data, name + ".json")}
+                  >
+                    Dùng mẫu
+                    <ArrowRight />
+                  </button>
+                </div>
+              </div>
+              <p className="note">
+                {data.L} × {data.W} mm ·{" "}
+                {data.pieces.reduce((s, p) => s + p.quantity, 0)} mảnh mỗi bộ
+              </p>
+            </section>
+            <Pieces data={data} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+export function History({
+  rows,
+  open,
+  remove,
+}: {
+  rows: RecordRow[];
+  open: (id: string) => void;
+  remove: (id: string) => void;
+}) {
+  return (
+    <section className="glass panel">
+      <div className="title">
+        <h2>
+          <Clock3 />
+          Các lượt chạy
+        </h2>
+        <span className="chip">{rows.length} lượt</span>
+      </div>
+      <div className="tablebox">
+        <table>
+          <thead>
+            <tr>
+              <th>Tệp rập</th>
+              <th>Thời điểm</th>
+              <th>Chế độ</th>
+              <th>Số bộ</th>
+              <th>Tận dụng</th>
+              <th>Trạng thái</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  <button className="link" onClick={() => open(r.id)}>
+                    {r.name}
+                    <Maximize2 />
+                  </button>
+                </td>
+                <td>{date(r.created)}</td>
+                <td>{qualities[r.quality]}</td>
+                <td>{r.result?.n ?? "—"}</td>
+                <td>{r.result ? pc(r.result.util) : "—"}</td>
+                <td>{state[r.status]}</td>
+                <td>
+                  <button
+                    title="Xóa lượt chạy"
+                    className="icon"
+                    disabled={r.status === "running"}
+                    onClick={() => remove(r.id)}
+                  >
+                    <Trash2 />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!rows.length && <p className="note">Chưa có lượt chạy.</p>}
+    </section>
+  );
+}
+export function Verify({
+  data,
+  plan,
+  job,
+}: {
+  data: Input;
+  plan: Placement[] | null;
+  job: Job;
+}) {
+  const [output, setOutput] = useState<unknown>(
+      plan ? { placements: plan } : null,
+    ),
+    [result, setResult] = useState<Report>(),
+    [message, setMessage] = useState(""),
+    [title, setTitle] = useState("Sơ đồ đang chọn"),
+    [point, setPoint] = useState<number[]>([]),
+    [busy, setBusy] = useState(false);
+  async function go(o: unknown) {
+    if (!o) {
+      setMessage("Tệp kết quả không có dữ liệu.");
+      return;
+    }
+    setMessage("");
+    setResult(undefined);
+    setBusy(true);
+    setPoint([]);
+    try {
+      const rep = await api<Report>("check", { data, output: o, gap: job.gap });
+      setResult(rep);
+      setPoint(rep.errors[0]?.indices || rep.closest);
+    } catch (e) {
+      setMessage(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const v = (output as { placements?: Placement[] })?.placements;
+  const safe =
+    result &&
+    v &&
+    v.length < 30000 &&
+    v.every(
+      (p) =>
+        p &&
+        typeof p.piece_id === "string" &&
+        Number.isSafeInteger(p.set_id) &&
+        p.set_id > 0 &&
+        (p.center
+          ? Array.isArray(p.center) &&
+            p.center.length === 2 &&
+            p.center.every(Number.isFinite)
+          : Array.isArray(p.vertices) &&
+            p.vertices.length <= 256 &&
+            p.vertices.every(
+              (q) =>
+                Array.isArray(q) && q.length === 2 && q.every(Number.isFinite),
+            )),
+    );
+  return (
+    <div className="flow">
+      <section className="glass panel">
+        <div className="title">
+          <h2>
+            <FileCheck2 />
+            Kiểm tra tọa độ
+          </h2>
+          <div className="tools wrap">
+            <label className="btn">
+              <Upload />
+              Mở kết quả JSON
+              <input
+                hidden
+                type="file"
+                accept=".json"
+                disabled={busy}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  e.target.value = "";
+                  try {
+                    const o = await readFile(f);
+                    setOutput(o);
+                    setTitle(f.name);
+                    setResult(undefined);
+                    await go(o);
+                  } catch (ex) {
+                    setMessage(errorText(ex));
+                    setResult(undefined);
+                  }
+                }}
+              />
+            </label>
+            <button
+              className="btn primary"
+              disabled={!output || busy}
+              onClick={() => go(output)}
+            >
+              Kiểm tra
+            </button>
+          </div>
+        </div>
+        <p className="note">
+          {job.name} · {title} · Khe {fmt(job.gap, 2)} mm
+        </p>
+        {message && <p className="hint alert">{message}</p>}
+        {result && (
+          <>
+            <div className={"hint " + (result.valid ? "success" : "alert")}>
+              {result.valid ? (
+                <>
+                  <CircleCheck />
+                  Hợp lệ · {result.n} bộ · {pc(result.util)} · Khe nhỏ nhất{" "}
+                  {result.minGap === null ? "—" : fmt(result.minGap, 6) + " mm"}
+                </>
+              ) : (
+                <>
+                  <CircleAlert />
+                  {result.errorCount} lỗi · Hiện tối đa 40 lỗi
+                </>
+              )}
+            </div>
+            <div className="issues">
+              {result.errors.map((issue, i) => (
+                <button key={i} onClick={() => setPoint(issue.indices)}>
+                  {issue.message}{" "}
+                  {issue.indices.map((j) => "#" + (j + 1)).join(", ")}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+      {safe && (
+        <section className="glass panel">
+          <h2>
+            <ScanLine />
+            {result.valid ? "Cặp mảnh gần nhất" : "Vị trí cần kiểm tra"}
+          </h2>
+          <Board
+            {...{
+              data,
+              plan: v,
+              focus: point,
+              locks: [],
+              editable: false,
+              issue: !result.valid,
+            }}
+          />
+        </section>
+      )}
+    </div>
+  );
+}

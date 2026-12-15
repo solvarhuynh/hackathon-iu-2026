@@ -1,0 +1,39 @@
+{
+  "count": 200,
+  "valid": 200,
+  "sets": 3662,
+  "meanUtil": 79.05524683730025,
+  "meanSeconds": 4.913382,
+  "maxSeconds": 13.5044,
+  "totalWA": 377.00555692859547,
+  "firstMismatch": 0,
+  "better": 195,
+  "worse": 0,
+  "rejected": 0,
+  "comparison": {
+    "count": 200,
+    "previousMeanUtil": 73.07820285607741,
+    "meanUtil": 79.05524683730025,
+    "previousMeanSeconds": 6.7030855,
+    "previousWA": 484.5923485906065,
+    "savedWA": 107.58679166201102,
+    "reductionPercent": 22.201504413950733,
+    "extraSets": 285,
+    "improved": 175,
+    "equal": 25,
+    "regressed": 0
+  },
+  "outsidePilot": {
+    "count": 152,
+    "previousMeanUtil": 73.10231589764423,
+    "meanUtil": 79.07230959691441,
+    "previousMeanSeconds": 6.632703289473684,
+    "previousWA": 367.960318520227,
+    "savedWA": 81.66951380601603,
+    "reductionPercent": 22.19519597505909,
+    "extraSets": 213,
+    "improved": 133,
+    "equal": 19,
+    "regressed": 0
+  }
+}

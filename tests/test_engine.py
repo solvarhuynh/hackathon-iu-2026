@@ -1,0 +1,386 @@
+import csv
+import json
+import math
+import subprocess
+import sys
+import time
+from copy import deepcopy
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engine import api
+from engine.core import solve, trial
+from engine.geometry import ROOT, TRAIN, Problem, check, placed
+from engine.predict import recommend
+
+rect = {"id": "R1", "quantity": 2, "vertices": [[0, 0], [60, 0], [60, 80], [0, 80]]}
+disc = {"id": "C1", "quantity": 1, "radius": 50}
+example = {"L": 6000, "W": 1500, "pieces": [rect, disc]}
+sample = [
+    {"set_id": 1, "piece_id": "R1", "vertices": [[0, 0], [60, 0], [60, 80], [0, 80]]},
+    {
+        "set_id": 1,
+        "piece_id": "R1",
+        "vertices": [[180, 0], [180, 60], [100, 60], [100, 0]],
+    },
+    {"set_id": 1, "piece_id": "C1", "center": [260, 50]},
+]
+concave = {
+    "id": "L",
+    "quantity": 1,
+    "vertices": [[0, 0], [120, 0], [120, 20], [20, 20], [20, 120], [0, 120]],
+}
+
+
+def test_official_example():
+    p = Problem(example)
+    actual = check(p, sample)
+    assert actual["valid"] and actual["n"] == 1
+    assert actual["WA"] == pytest.approx(9e6 - 2 * 60 * 80 - math.pi * 2500)
+    assert actual["minGap"] == pytest.approx(30)
+    assert (
+        check(
+            p,
+            [
+                *sample,
+                *[
+                    placed(p, (0, 0, 400, 0), 2),
+                    placed(p, (0, math.pi / 2, 580, 0), 2),
+                    placed(p, (1, 0, 660, 50), 2),
+                ],
+            ],
+        )["n"]
+        == 2
+    )
+    assert check(p, [])["WA"] == 9e6
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda v: v[0]["vertices"].pop(),
+        lambda v: v[0]["vertices"].reverse(),
+        lambda v: v[0]["vertices"][0].__setitem__(0, 0.01),
+        lambda v: v[2].update(center=[220, 50]),
+        lambda v: v[2].update(center=[260, 49.999]),
+        lambda v: v[2].update(piece_id="bad"),
+        lambda v: v.pop(),
+        lambda v: v[0].update(set_id=True),
+        lambda v: v[0].update(set_id=2),
+        lambda v: v[0].update(vertices=[[0, 0]] * 4),
+        lambda v: v[1].update(vertices=v[0]["vertices"]),
+        lambda v: v[2].update(center=[float("nan"), 50]),
+    ],
+)
+def test_violations(mutate):
+    plan = deepcopy(sample)
+    mutate(plan)
+    result = check(Problem(example), plan)
+    assert not result["valid"] and result["n"] == 0 and result["errors"]
+
+
+def test_concavity_and_gap():
+    p = Problem({"L": 120, "W": 120, "pieces": [concave, {**disc, "radius": 15}]})
+    plan = [placed(p, (0, 0, 0, 0), 1), placed(p, (1, 0, 36, 36), 1)]
+    assert check(p, plan)["minGap"] == pytest.approx(1)
+    assert check(p, plan)["valid"] and not check(p, plan, 1.2)["valid"]
+    plan[1]["center"] = [35.99999, 36]
+    assert not check(p, plan)["valid"]
+
+
+@pytest.mark.parametrize(
+    "width,ok", [(101, True), (100.9999996, True), (100.99, False), (0, False)]
+)
+def test_circles(width, ok):
+    p = Problem({"L": 300, "W": 100, "pieces": [disc]})
+    v = [placed(p, (0, 0, 50, 50), 1), placed(p, (0, 0, 50 + width, 50), 2)]
+    assert check(p, v)["valid"] == ok
+
+
+@pytest.mark.parametrize(
+    "piece",
+    [
+        {**rect, "quantity": 0},
+        {**rect, "radius": 1},
+        {**rect, "quantity": 41},
+        {**disc, "radius": 1.5},
+        {**disc, "radius": False},
+        {**rect, "vertices": [[0, 0], [1, 1], [0, 1], [1, 0]]},
+        {**rect, "vertices": [[0, 0], [0, 1], [1, 1], [1, 1]]},
+        {**rect, "vertices": [[0, 0], [1, 1], [2, 2]]},
+    ],
+)
+def test_invalid_input(piece):
+    with pytest.raises(ValueError):
+        Problem({**example, "pieces": [piece]})
+
+
+@pytest.mark.parametrize(
+    "data,count",
+    [
+        ({"L": 121, "W": 80, "pieces": [rect]}, 1),
+        ({"L": 201, "W": 100, "pieces": [disc]}, 2),
+        ({"L": 30, "W": 30, "pieces": [disc]}, 0),
+        ({"L": 120, "W": 80, "pieces": [rect]}, 0),
+        ({"L": 60, "W": 80, "pieces": [{**rect, "quantity": 1}]}, 1),
+    ],
+)
+def test_tight_cases(data, count):
+    p = Problem(data)
+    plan = solve(p, 3, "quick")
+    report = check(p, plan)
+    assert report["valid"] and report["n"] == count
+
+
+@pytest.mark.parametrize("mode", [*range(8), 11, 12, 13])
+def test_all_modes(mode):
+    p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
+    plan, meta = trial(p, mode, seconds=5, gap=1.5, rounds=2)
+    r = check(p, plan, 1.5)
+    assert r["n"] > 0 and r["valid"] and not meta["aborted"] and r["n"] <= p.bound(1.5)
+
+
+@pytest.mark.parametrize("mode", [11, 12, 13])
+def test_refinement_respects_incumbent_and_pins(mode):
+    p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
+    original, _ = trial(p, 1, gap=1.5)
+    pins = original[:2]
+    assert len(pins) == 2
+    plan, _ = trial(p, mode, gap=1.5, pins=pins, warm=original, rounds=4)
+    assert plan[:2] == pins and len(plan) >= len(original)
+    assert check(p, plan, 1.5)["valid"]
+
+
+def test_model_split():
+    def read(f):
+        with (ROOT / "models" / "benchmarks" / f).open() as h:
+            return list(csv.DictReader(h))
+
+    hold = read("holdout.csv")
+    fit = read("labels.csv")
+    assert len(hold) == 200 and len(fit) == 1000
+    names = {x["file"] for x in hold}
+    assert len(names) == 200 and len({x["case"] for x in fit} - names) == 800
+    for r in hold[:5]:
+        p = Problem(json.loads((TRAIN / (r["file"] + ".json")).read_text()))
+        decision = recommend(p, 1, [])
+        assert decision["ai"] and decision["order"][0] == int(r["first_mode"])
+    assert not recommend(Problem(example), 1, [])["ai"]
+
+
+def test_benchmark_pairing():
+    from engine.evaluate import comparison
+
+    def row(key, n):
+        return dict(
+            file=key,
+            first=1,
+            expected=1,
+            n=n,
+            area=1e6,
+            util=n / 9,
+            seconds=1.0,
+            WA=(9 - n) * 1e6,
+            valid=True,
+            n_best3=1,
+            rejected=0,
+        )
+
+    before = [row("a", 2), row("b", 4), row("c", 3)]
+    after = [row("b", 4), row("c", 2), row("a", 5)]
+    diff = comparison(after, before)
+    assert diff["extraSets"] == 2 and diff["savedWA"] == 2
+    assert diff["improved"] == diff["equal"] == diff["regressed"] == 1
+    with pytest.raises(ValueError):
+        comparison(after + [after[-1]], before)
+    with pytest.raises(ValueError):
+        comparison([{**after[0], "area": 2}], before)
+
+
+def test_pinned():
+    p = Problem({"L": 450, "W": 400, "pieces": [rect, disc]})
+    original = solve(p, 3, "quick")
+    pins = [original[-1], original[0]]
+    result = solve(p, 4, "auto", pins=pins, start_plan=original)
+    assert (
+        result[:2] == pins
+        and len(result) >= len(original)
+        and check(p, result)["valid"]
+    )
+
+
+def test_cli_rejects_wrong_json_type(tmp_path):
+    output = tmp_path / "incorrect.json"
+    output.write_text("[]")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "engine.cli",
+            str(TRAIN / "set_000000.json"),
+            "--check",
+            str(output),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 2 and "placements" in result.stderr
+    assert not result.stdout and "Traceback" not in result.stderr
+
+
+def test_offline_cli():
+    f = TRAIN / "set_000019.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "engine.cli",
+            str(f),
+            "--seconds",
+            "5",
+            "--quality",
+            "quick",
+        ],
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    obj = json.loads(result.stdout)
+    assert list(obj) == ["placements"] and obj["placements"]
+    assert check(Problem(json.loads(f.read_text())), obj["placements"])["valid"]
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "HISTORY", tmp_path)
+    with TestClient(api.app) as c:
+        yield c
+
+
+def wait(client, key):
+    for _ in range(240):
+        s = client.get("/api/jobs/" + key).json()
+        if s["status"] != "running":
+            return s
+        time.sleep(0.05)
+    raise AssertionError("Không kết thúc lượt chạy")
+
+
+def test_lifecycle(client):
+    assert len(client.get("/api/info").json()["samples"]) == 1000
+    assert client.get("/api/sample/unknown").status_code == 404
+    assert client.post("/api/inspect", json={"L": 3}).status_code == 422
+    assert (
+        client.post(
+            "/api/jobs", json={"name": "fail", "data": example, "seconds": 120}
+        ).status_code
+        == 422
+    )
+    assert client.post(
+        "/api/check", json={"data": example, "output": {"placements": sample}}
+    ).json()["valid"]
+    req = {
+        "data": {"L": 740, "W": 520, "pieces": [rect, disc]},
+        "name": "abc.json",
+        "quality": "quick",
+        "seconds": 4,
+    }
+    result = client.post("/api/jobs", json=req)
+    assert result.status_code == 202
+    key = result.json()["id"]
+    r = wait(client, key)
+    assert r["status"] == "done" and r["best"] >= 0
+    route = "/api/jobs/" + key
+    path = route + "/result/" + str(r["best"])
+    plan = client.get(path).json()["placements"]
+    assert check(Problem(req["data"]), plan)["valid"] and plan
+    assert client.get(route + "/result/-1").status_code == 404
+    invalid = client.post("/api/jobs", json={**req, "locks": [-1], "previous": key})
+    assert invalid.status_code == 422
+    j = client.post(
+        "/api/jobs", json={**req, "locks": [1], "previous": key, "variant": r["best"]}
+    ).json()["id"]
+    task = wait(client, j)
+    assert task["status"] == "done"
+    assert (
+        client.get(f"/api/jobs/{j}/result/{task['best']}").json()["placements"][0]
+        == plan[1]
+    )
+    assert len(client.get("/api/jobs").json()) == 2
+    assert (
+        client.delete(route).status_code == 200 and client.get(route).status_code == 404
+    )
+
+
+def test_stop(client):
+    k = client.post(
+        "/api/jobs",
+        json={
+            "name": "test",
+            "data": json.loads((TRAIN / "set_000019.json").read_text()),
+            "quality": "deep",
+            "seconds": 90,
+        },
+    ).json()["id"]
+    assert client.post("/api/jobs/" + k + "/stop", json={}).status_code == 200
+    assert wait(client, k)["status"] == "stopped"
+
+
+@pytest.mark.parametrize("key", ["000000", "000422", "000846", "000589"])
+def test_viewer(key):
+    from engine.geometry import fit
+
+    p = Problem(json.loads((TRAIN / f"set_{key}.json").read_text()))
+    solution = solve(p, 10, "viewer")
+    assert 0 < len(solution) <= 400
+    assert check(p, solution)["valid"]
+    for obj in solution:
+        angle = fit(p, obj)[1]
+        assert abs(math.sin(2 * angle)) < 1e-7
+    with pytest.raises(ValueError):
+        solve(p, 10, "viewer", pins=solution[:1], start_plan=solution)
+
+
+def test_at_limits_mixed():
+    # 30 types, 40 pieces, one concave CCW polygon with exactly 256 vertices.
+    pieces = []
+    for i in range(30):
+        spec = {"id": f"r{i}", "quantity": 2 if i < 10 else 1}
+        if i == 0:
+            vertices = []
+            for j in range(256):
+                a = math.tau * j / 256
+                r = 100 + 23 * math.cos(8 * a)
+                vertices.append([round(r * math.cos(a), 6), round(r * math.sin(a), 6)])
+            spec["vertices"] = vertices
+        elif i % 3 == 0:
+            spec["radius"] = 84 + i
+        else:
+            spec["vertices"] = [[0, 0], [200 + i, 0], [104, 170 + i]]
+        pieces.append(spec)
+    p = Problem({"L": 6000, "W": 1500, "pieces": pieces})
+    plan = solve(p, 5, "quick")
+    result = check(p, json.loads(json.dumps(plan)))
+    assert result["valid"] and result["n"] > 0 and len(plan) == 40 * result["n"]
+
+
+def test_polygon_auditor():
+    import numpy as np
+    from audit_polygons import audit, separation
+
+    u = np.array([[0, 0], [7, 0], [7, 2], [0, 2]], dtype=float)
+    v = np.array([[2, -2], [4, -2], [4, 4], [2, 4]], dtype=float)
+    assert separation(u, v) == 0
+    assert separation(u, u / 2 + [0.5, 0.2]) == 0
+    assert separation(u, u + [0, 3]) == 1
+    data = {"L": 130, "W": 90, "pieces": [rect]}
+    p = Problem(data)
+    layout = [placed(p, (0, 0, x, 0), 1) for x in [0, 61]]
+    assert audit(data, {"placements": layout}) == (1, 2, 1)
+    with pytest.raises(AssertionError):
+        audit(data, {"placements": [layout[0], layout[0]]})
+    layout[1]["vertices"].reverse()
+    with pytest.raises(AssertionError):
+        audit(data, {"placements": layout})

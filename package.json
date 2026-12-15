@@ -1,0 +1,33 @@
+{
+  "name": "seamnest",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "tsc --noEmit -p web/tsconfig.json && vite build web",
+    "demo": "node scripts/run.mjs",
+    "dev": "node scripts/run.mjs --dev",
+    "test": "node scripts/run.mjs --test",
+    "data": "node scripts/data.mjs",
+    "train": "node scripts/run.mjs --train",
+    "solve": "node scripts/run.mjs --solve",
+    "test:ui": "node scripts/run.mjs --ui-test",
+    "evaluate": "node scripts/run.mjs --evaluate"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "lucide-react": "^1.92.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}

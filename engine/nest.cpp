@@ -1,0 +1,636 @@
+// SeamNest. Internal coordinates include a half-gap border around the fabric.
+// A strip stores outer bounds, never samples at its centre. This makes all
+// accepted contacts conservative even on narrow tips and concave edges.
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <numeric>
+#include <random>
+#include <vector>
+using namespace std;
+using Clock = chrono::steady_clock;
+constexpr double pi = 3.14159265358979323846, inf = 1.e25;
+double L, W, R, dy;
+int H;
+Clock::time_point deadline;
+bool expired() { return Clock::now() >= deadline; }
+struct Point {
+  double x, y;
+};
+struct Shape {
+  int count;
+  double area, angle, radius;
+  vector<Point> v;
+};
+struct Pose {
+  int id;
+  double a, x, y;
+};
+struct Profile {
+  int id;
+  double a, x, y, w, h;
+  vector<double> l, r;
+  double sum = 0;
+  int size() const { return (int)l.size(); }
+  // A pinned piece can begin anywhere inside a strip.
+  Profile(int i, const Shape &s, double angle, bool box, double sub = 0,
+          bool edgeBoxes = false)
+      : id(i), a(angle) {
+    vector<Point> v;
+    double x0 = inf, y0 = inf, x1 = -inf, y1 = -inf;
+    if (s.radius > 0) {
+      x0 = y0 = -s.radius;
+      x1 = y1 = s.radius;
+    }
+    for (auto p : s.v) {
+      Point q{p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)};
+      v.push_back(q);
+      x0 = min(x0, q.x);
+      x1 = max(x1, q.x);
+      y0 = min(y0, q.y);
+      y1 = max(y1, q.y);
+    }
+    x = R - x0;
+    y = R - y0 + sub;
+    w = x1 - x0 + 2 * R;
+    h = y1 - y0 + 2 * R + sub;
+    if (w > L + 1e-7 || h > W + dy + 1e-7)
+      return;
+    for (auto &p : v) {
+      p.x += x;
+      p.y += y;
+    }
+    int rows = max(1, (int)ceil(h / dy - 1e-10));
+    for (int j = 0; j < rows; ++j) {
+      double low = j * dy - R, high = (j + 1) * dy + R;
+      double lo = inf, hi = -inf;
+      auto take = [&](double t) {
+        lo = min(lo, t - R);
+        hi = max(hi, t + R);
+      };
+      if (s.radius > 0) {
+        double dist = max({0., low - y, y - high});
+        double b = sqrt(max(0., s.radius * s.radius - dist * dist));
+        take(x - b);
+        take(x + b);
+      } else if (!box) {
+        Point prev = v.back();
+        for (auto q : v) {
+          // In the orthogonal preview, reserve each entire edge's box
+          // in every strip it touches. This also separates the projections
+          // of long parallel edges for conservative CAD viewers.
+          if (edgeBoxes) {
+            if (min(q.y, prev.y) <= high && max(q.y, prev.y) >= low) {
+              take(q.x);
+              take(prev.x);
+            }
+            prev = q;
+            continue;
+          }
+          if (q.y >= low && q.y <= high)
+            take(q.x);
+          for (double cut : {low, high})
+            if ((q.y > cut) != (prev.y > cut))
+              take(prev.x + (q.x - prev.x) * (cut - prev.y) / (q.y - prev.y));
+          prev = q;
+        }
+      }
+      if (lo > hi) {
+        lo = 0;
+        hi = w;
+      }
+      l.push_back(lo);
+      r.push_back(hi);
+      sum += lo;
+    }
+  }
+};
+struct Item {
+  Profile p;
+  vector<Pose> parts;
+  // If a hole search fails, new empty space can only appear at or beyond
+  // a former row end. Keep a conservative lower bound for the next search.
+  vector<double> floor{};
+  int anchor = 0;
+  void reset() {
+    floor.assign(H - p.size() + 1, 0.);
+    for (int t = 1; t < p.size(); t++)
+      if (p.r[t] - p.l[t] > p.r[anchor] - p.l[anchor])
+        anchor = t;
+  }
+};
+struct Layout {
+  vector<Pose> poses;
+  double used = 0;
+  int n = 0, pairs = 0, filled = 0, repairs = 0;
+};
+struct Row {
+  double end = 0, widest = 0;
+  vector<pair<double, double>> holes;
+  // Subtract one occupied interval. Handles arbitrary fixed pieces too.
+  void mark(double a, double b) {
+    if (a >= end - 1e-8) {
+      if (a > end + .05) {
+        holes.push_back({end, a});
+        widest = max(widest, a - end);
+      }
+    } else {
+      for (int i = (int)holes.size() - 1; i >= 0; --i) {
+        auto [left, right] = holes[i];
+        if (right <= a)
+          break;
+        if (left >= b)
+          continue;
+        holes.erase(holes.begin() + i);
+        if (right > b + .05)
+          holes.insert(holes.begin() + i, {b, right});
+        if (left < a - .05)
+          holes.insert(holes.begin() + i, {left, a});
+      }
+      widest = 0;
+      for (auto [u, v] : holes)
+        widest = max(widest, v - u);
+    }
+    end = max(end, b);
+  }
+};
+// A directional no-fit boundary. For a fixed strip offset, the largest
+// right-minus-left difference is the first safe displacement from the right.
+Item interlock(const Item &first, const Item &second) {
+  const auto &p = first.p, &q = second.p;
+  int k = p.size(), m = q.size(), shift = 0;
+  double score = inf, dx = p.w;
+  for (int s = -m / 2; s <= k / 2; ++s) {
+    double x = -inf;
+    for (int t = max(0, -s); t < min(m, k - s); ++t)
+      x = max(x, p.r[t + s] - q.l[t]);
+    double w = max(p.w, x + q.w) - min(0., x);
+    int rows = max(k, s + m) - min(0, s);
+    double area = w * rows;
+    if (rows <= H && w <= L && area < score) {
+      score = area;
+      dx = x;
+      shift = s;
+    }
+  }
+  int ya = max(0, -shift), yb = ya + shift;
+  double xa = max(0., -dx), xb = xa + dx;
+  Item ret = first;
+  auto &v = ret.p;
+  v.w = max(xa + p.w, xb + q.w);
+  int rows = max(ya + k, yb + m);
+  v.l.assign(rows, inf);
+  v.r.assign(rows, -inf);
+  auto put = [&](const Profile &f, double tx, int ty) {
+    for (int j = 0; j < f.size(); ++j) {
+      v.l[j + ty] = min(v.l[j + ty], tx + f.l[j]);
+      v.r[j + ty] = max(v.r[j + ty], tx + f.r[j]);
+    }
+  };
+  put(p, xa, ya);
+  put(q, xb, yb);
+  v.sum = accumulate(v.l.begin(), v.l.end(), 0.);
+  ret.parts = {{p.id, p.a, p.x + xa, p.y + dy * ya},
+               {q.id, q.a, q.x + xb, q.y + dy * yb}};
+  return ret;
+}
+// A policy is small enough to mutate many times inside a single deadline.
+// Keep feasibility independent of the weights used to rank valid contacts.
+struct Policy {
+  vector<int> ids;
+  double cavity = 135., width = .66, join = .25;
+};
+struct Solver {
+  vector<Shape> shapes;
+  vector<vector<Item>> singles, pairs;
+  vector<int> order;
+  vector<Pose> locked, warm;
+  int mode;
+  bool fill, paired;
+  void prepare() {
+    paired = (mode == 3 || mode == 5);
+    fill = mode >= 4 || !locked.empty();
+    singles.resize(shapes.size());
+    pairs.resize(shapes.size());
+    for (int i = 0; i < (int)shapes.size(); i++) {
+      auto &s = shapes[i];
+      order.push_back(i);
+      vector<double> angles = {mode == 10 ? 0. : s.angle};
+      if ((mode == 4 || mode == 5 || mode == 12 || mode == 13) && !s.radius) {
+        double longest = 0, edge = 0;
+        Point prev = s.v.back();
+        for (auto p : s.v) {
+          double len = hypot(p.x - prev.x, p.y - prev.y);
+          if (len > longest) {
+            edge = -atan2(p.y - prev.y, p.x - prev.x);
+            longest = len;
+          }
+          prev = p;
+        }
+        if (abs(sin(2 * (edge - s.angle))) > .015)
+          angles.push_back(edge);
+        if (mode != 12) {
+          const double delta = mode == 13 ? pi / 120 : pi / 60;
+          angles.push_back(s.angle + delta);
+          angles.push_back(s.angle - delta);
+        }
+      }
+      for (double a : angles) {
+        for (int j = 0; j < (s.radius ? 1 : 2); j++) {
+          int start = singles[i].size();
+          for (int t = 0; t < (s.radius || mode == 0 ? 1 : 2); t++) {
+            Profile f(i, s, a + j * pi / 2 + t * pi, mode == 0, 0, mode == 10);
+            if (f.size() && f.size() <= H && f.w <= L + 1e-8)
+              singles[i].push_back({f, {{i, f.a, f.x, f.y}}});
+          }
+          if (paired && singles[i].size() == size_t(start + 2)) {
+            for (int t = 0; t < 2; t++) {
+              auto duo =
+                  interlock(singles[i][start + t], singles[i][start + 1 - t]);
+              auto &one = singles[i][start].p;
+              if (duo.p.w <= L && duo.p.size() <= H &&
+                  duo.p.w * duo.p.size() < 1.965 * one.w * one.size())
+                pairs[i].push_back(std::move(duo));
+            }
+          }
+        }
+      }
+    }
+    stable_sort(order.begin(), order.end(),
+                [&](int a, int b) { return shapes[a].area > shapes[b].area; });
+  }
+  Layout attempt(int n, const vector<Pose> &fixed, int seed,
+                 const Policy *policy = nullptr, double *progress = nullptr) {
+    Layout ans;
+    ans.n = n;
+    vector<Row> rows(H);
+    vector<double> prefix(H + 1), edge(H);
+    vector<int> qty;
+    for (auto &s : shapes)
+      qty.push_back(s.count * n);
+    for (auto b : fixed) {
+      if (--qty[b.id] < 0)
+        return {};
+      Profile base(b.id, shapes[b.id], b.a, false);
+      double x = b.x + R - base.x, y = b.y + R - base.y;
+      int row = max(0, int(floor(y / dy)));
+      Profile f(b.id, shapes[b.id], b.a, false, max(0., y - row * dy));
+      if (!f.size() || row + f.size() > H)
+        return {};
+      for (int t = 0; t < f.size(); t++)
+        rows[row + t].mark(x + f.l[t], x + f.r[t]);
+      ans.poses.push_back(b);
+      ans.used = max(ans.used, x + f.w);
+    }
+    if (fill) {
+      for (auto &group : singles)
+        for (auto &item : group)
+          item.reset();
+      for (auto &group : pairs)
+        for (auto &item : group)
+          item.reset();
+    }
+    vector<int> seq, ids = policy ? policy->ids : order;
+    mt19937 rng(seed);
+    if (seed > 0)
+      for (int j = 0; j < (int)ids.size() / 3 + 1; j++) {
+        int i = rng() % ids.size();
+        swap(ids[i], ids[min((int)ids.size() - 1, i + 1 + (int)(rng() % 3))]);
+      }
+    bool batch = mode == 1 || (seed > 0 && seed % 3 == 0);
+    for (int run = 0; run < (batch ? n : 1); ++run)
+      for (int i : ids) {
+        int count = batch ? min(qty[i], shapes[i].count) : qty[i];
+        qty[i] -= count;
+        bool duo = paired && !pairs[i].empty() && (seed == 0 || rng() % 5 != 0);
+        while (duo && count >= 2) {
+          seq.push_back(-1 - i);
+          count -= 2;
+        }
+        seq.insert(seq.end(), count, i);
+      }
+    const double penalty =
+        policy ? policy->cavity : (seed ? 70. + rng() % 330 : 185.);
+    const double width = policy ? policy->width : .34;
+    for (int code : seq) {
+      if (expired())
+        return {};
+      int id = code >= 0 ? code : -1 - code;
+      auto &options = code >= 0 ? singles[id] : pairs[id];
+      double best = inf, bx = 0;
+      int by = 0;
+      const Item *chosen = nullptr;
+      bool filled = false;
+      for (int j = 0; j < H; j++)
+        prefix[j + 1] = prefix[j] + (edge[j] = rows[j].end);
+      for (auto &item : options) {
+        if (filled)
+          break;
+        const Profile &f = item.p;
+        int k = f.size();
+        double area = shapes[id].area * item.parts.size();
+        const int anchor = item.anchor;
+
+        const double scale = penalty * dy / area;
+        for (int y = 0; y + k <= H; y++) {
+          if ((y & 255) == 0 && expired())
+            return {};
+          if (fill && rows[y + anchor].end >= item.floor[y] + f.r[anchor] &&
+              rows[y + anchor].widest >= f.r[anchor] - f.l[anchor] &&
+              rows[y].widest >= f.r[0] - f.l[0] &&
+              rows[y + k - 1].widest >= f.r[k - 1] - f.l[k - 1]) {
+            const double holeFloor = item.floor[y] + f.r[anchor];
+            const auto &slots = rows[y + anchor].holes;
+            // Every old slot rejected by an occupied interval stays
+            // infeasible. A new slot can only start at a previous row end.
+            double nextFloor = rows[y + anchor].end - f.l[anchor];
+            auto first = lower_bound(
+                slots.begin(), slots.end(), holeFloor,
+                [](const auto &h, double x) { return h.second < x; });
+            for (auto slot = first; slot != slots.end(); ++slot) {
+              const auto [l, r] = *slot;
+              if (r - l < f.r[anchor] - f.l[anchor])
+                continue;
+              double x = max(item.floor[y], l - f.l[anchor]),
+                     limit = r - f.r[anchor];
+              int t = 0;
+              while (t < k && x <= limit && (!filled || x < bx)) {
+                const auto &holes = rows[y + t].holes;
+                auto it = lower_bound(
+                    holes.begin(), holes.end(), x + f.r[t],
+                    [](auto h, double right) { return h.second < right; });
+                if (it == holes.end()) {
+                  nextFloor = min(nextFloor, max(x, rows[y + t].end - f.l[t]));
+                  break;
+                }
+                if (it->first <= x + f.l[t] + 1e-9) {
+                  t++;
+                  continue;
+                }
+                x = it->first - f.l[t] + 1e-8;
+                t = 0;
+              }
+              if (t == k) {
+                filled = true;
+                bx = x;
+                by = y;
+                chosen = &item;
+                break;
+              }
+            }
+            if (!filled)
+              item.floor[y] = max(item.floor[y], nextFloor - 1e-6);
+          }
+          if (filled)
+            break;
+          // Maximum over a subset of strips is a lower bound for x.
+          // The cost is monotone in x. Avoid a full scan if it cannot win.
+          const double *surface = edge.data() + y, *left = f.l.data();
+          double x = max(
+              {0., surface[0] - left[0], surface[k - 1] - left[k - 1],
+               surface[k / 2] - left[k / 2], surface[anchor] - left[anchor]});
+          if (x + width * f.w +
+                  scale * (x * k + f.sum - prefix[y + k] + prefix[y]) >
+              best + 1e-7)
+            continue;
+          for (int j = 0; j < k; j++)
+            x = max(x, surface[j] - left[j]);
+          double loss = (x * k + f.sum - prefix[y + k] + prefix[y]) * dy;
+          double cost = x + width * f.w + penalty * loss / area +
+                        .08 * max(0., x + f.w - ans.used);
+          if (policy) {
+            if (x + f.w > L + 1e-8)
+              continue;
+            // A steep step at either end of a placement can leave a narrow
+            // unusable canyon. Price both junctions with the existing front.
+            if (y)
+              cost += policy->join * abs(x + f.r[0] - edge[y - 1]);
+            if (y + k < H)
+              cost += policy->join * abs(x + f.r[k - 1] - edge[y + k]);
+          }
+          if (cost < best) {
+            best = cost;
+            bx = x;
+            by = y;
+            chosen = &item;
+          }
+        }
+      }
+      if (!chosen || bx + chosen->p.w > L + 1e-8)
+        return {};
+      auto &f = chosen->p;
+      for (int t = 0; t < f.size(); t++)
+        rows[by + t].mark(bx + f.l[t], bx + f.r[t]);
+      for (auto b : chosen->parts)
+        ans.poses.push_back({id, b.a, b.x + bx - R, b.y + by * dy - R});
+      ans.used = max(ans.used, bx + f.w);
+      if (progress)
+        *progress += shapes[id].area * chosen->parts.size();
+      ans.pairs += code < 0;
+      ans.filled += filled;
+    }
+    return ans;
+  }
+  void improve(Layout &champion, int upper, int lower, int rounds) {
+    mt19937 rng(1237 + mode + H);
+    Policy best{order};
+    double bestProgress = -1;
+    int stalled = 0;
+    const auto ranked = [&](int key) {
+      vector<int> sorted = order;
+      auto score = [&](int id) {
+        const auto &shape = shapes[id];
+        if (singles[id].empty())
+          return 0.;
+        const auto &f = singles[id][0].p;
+        const double shortEdge = min(f.w, f.h);
+        switch (key) {
+        case 1:
+          return shape.area * shape.count;
+        case 2:
+          return shape.area * shortEdge;
+        case 3:
+          return max(f.w, f.h);
+        case 4:
+          return shortEdge;
+        default:
+          return shape.area;
+        }
+      };
+      stable_sort(sorted.begin(), sorted.end(),
+                  [&](int i, int j) { return score(i) > score(j); });
+      return sorted;
+    };
+    for (int iter = 0; iter < rounds && champion.n < upper && !expired();
+         ++iter) {
+      Policy current = best;
+      if (iter == 0)
+        current = Policy{order};
+      else if (iter == 1)
+        current = Policy{ranked(1), 130., .34, .25};
+      else if (iter == 2)
+        current = Policy{ranked(2), 165., 1.25, .30};
+      else if (iter == 3)
+        current = Policy{ranked(3), 110., .70, .18};
+      else {
+        // Restart from a new geometrical ordering when progress stalls.
+        if (iter % 5 == 0 || stalled >= 6) {
+          current.ids = ranked(rng() % 5);
+          current.cavity = 65. + rng() % 165;
+          current.width = .32 + (rng() % 100) * .01;
+          current.join = .12 + (rng() % 36) * .01;
+          stalled = 0;
+        } else {
+          const int size = current.ids.size();
+          const int i = rng() % size;
+          const int j = (i + 1 + rng() % min(4, size)) % size;
+          swap(current.ids[i], current.ids[j]);
+          current.cavity =
+              clamp(current.cavity + int(rng() % 75) - 37, 40., 260.);
+          current.join =
+              clamp(current.join + .01 * (int(rng() % 17) - 8), .05, .6);
+        }
+      }
+      // Only complete feasible kits can displace the incumbent. Placed area
+      // is a tie-break for choosing the next ordering, never for the output.
+      double area = 0;
+      int target = max(lower, champion.n + 1);
+      while (target <= upper && !expired()) {
+        area = 0;
+        auto candidate = attempt(target, locked, 0, &current, &area);
+        if (!candidate.n)
+          break;
+        champion = std::move(candidate);
+        bestProgress = -1;
+        best = current;
+        target++;
+      }
+      if (area > bestProgress) {
+        best = current;
+        bestProgress = area;
+        stalled = 0;
+      } else {
+        stalled++;
+      }
+      champion.repairs = iter + 1;
+    }
+  }
+  Layout search(int upper, int lower, int rounds) {
+    prepare();
+    Layout champion;
+    int lo = lower - 1, hi = upper + 1;
+    if (!warm.empty()) {
+      int m = 0;
+      for (const auto &p : shapes)
+        m += p.count;
+      champion.poses = warm;
+      champion.n = warm.size() / m;
+      for (auto p : warm) {
+        Profile f(p.id, shapes[p.id], p.a, false);
+        champion.used = max(champion.used, p.x + R - f.x + f.w);
+      }
+      lo = champion.n;
+    }
+    if (mode >= 11 && mode <= 13) {
+      // A cold run needs a useful initial scale for very small pieces.
+      if (!champion.n) {
+        const Policy initial{order};
+        while (hi > lo + 1 && !expired()) {
+          const int n = lo + (hi - lo) / 2;
+          auto v = attempt(n, locked, 0, &initial);
+          if (v.n) {
+            champion = std::move(v);
+            lo = n;
+          } else {
+            hi = n;
+          }
+        }
+      }
+      improve(champion, upper, lower, rounds);
+      return champion;
+    }
+    // Find a feasible seed first, then probe larger targets. A failed
+    // construction is not a mathematical upper bound.
+    while (hi > lo + 1 && !expired()) {
+      int n = (lo + hi) / 2;
+      if (!warm.empty())
+        n = lo + 1;
+      if (lower > 1 && lo == lower - 1)
+        n = lower;
+      auto v = attempt(n, locked, 0);
+      if (v.n) {
+        champion = std::move(v);
+        lo = n;
+      } else
+        hi = n;
+    }
+    if (mode == 5 || mode == 7) {
+      for (int iter = 1; iter <= rounds && !expired() && champion.n < upper;
+           iter++) {
+        vector<Pose> frozen = locked;
+        // Ruin a vertical band and the tail. Reinsert the displaced
+        // pieces plus the missing set, retaining all operator locks.
+        if (iter % 3 != 1 && champion.n) {
+          double start = L * (.07 + .13 * (iter % 5));
+          for (size_t i = locked.size(); i < champion.poses.size(); i++) {
+            auto b = champion.poses[i];
+            Profile f(b.id, shapes[b.id], b.a, false);
+            double mid = b.x + R - f.x + f.w / 2;
+            if (mid < L * .75 && (mid < start || mid > start + .26 * L))
+              frozen.push_back(b);
+          }
+        }
+        auto v = attempt(max(lower, champion.n + 1), frozen, iter);
+        if (v.n)
+          champion = std::move(v);
+        champion.repairs = iter;
+      }
+    }
+    return champion;
+  }
+};
+int main() {
+  ios::sync_with_stdio(false);
+  cin.tie(nullptr);
+  int k, upper, lower, rounds, ms;
+  double step, gap;
+  Solver s;
+  if (!(cin >> L >> W >> gap >> step >> k >> s.mode >> upper >> lower >>
+        rounds >> ms))
+    return 1;
+  deadline = Clock::now() + chrono::milliseconds(ms);
+  R = gap / 2.;
+  L += gap;
+  W += gap;
+  H = max(1, int(ceil(W / step)));
+  dy = W / H;
+  s.shapes.resize(k);
+  for (auto &p : s.shapes) {
+    int m;
+    cin >> p.count >> p.area >> p.angle >> p.radius >> m;
+    p.v.resize(m);
+    for (auto &q : p.v)
+      cin >> q.x >> q.y;
+  }
+  int pins;
+  cin >> pins;
+  s.locked.resize(pins);
+  for (auto &b : s.locked)
+    cin >> b.id >> b.a >> b.x >> b.y;
+  int size = 0;
+  if (cin >> size) {
+    s.warm.resize(size);
+    for (auto &b : s.warm)
+      cin >> b.id >> b.a >> b.x >> b.y;
+    if (!cin)
+      return 2;
+  }
+  auto res = s.search(upper, lower, rounds);
+  cout << setprecision(17) << res.n << " " << res.used << " " << res.pairs
+       << " " << res.filled << " " << res.repairs << " " << expired() << "\n";
+  for (auto &p : res.poses)
+    cout << p.id << " " << p.a << " " << p.x << " " << p.y << "\n";
+}

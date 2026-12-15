@@ -1,0 +1,133 @@
+# SeamNest | ShipCODE
+
+Ứng dụng giác sơ đồ cho IT Hackathon 2026 của Trường Đại học Quốc tế. Mục tiêu là tăng số **bộ rập hoàn chỉnh** trên tấm 6.000 × 1.500 mm, giữ khe giữa hai mảnh ít nhất 1 mm và cho phép chạm mép vải.
+
+[Mở ứng dụng khi máy chủ đang chạy](http://127.0.0.1:8786) · [Thuyết minh S1](docs/DE-CUONG-S1.md) · [Số liệu 200 mẫu](models/benchmarks/evaluation.csv) · [Giao diện sáng](docs/dashboard.png) · [Bản di động](docs/mobile.png)
+
+![SeamNest với mẫu set_000000](docs/dark.png)
+
+## Chạy trên máy của đội
+
+Cài Node.js 22, npm, Git, [uv](https://docs.astral.sh/uv/) và trình biên dịch C++17. Trong thư mục dự án, chạy lệnh sau rồi mở [127.0.0.1:8786](http://127.0.0.1:8786). Dùng Ctrl+C để dừng.
+
+```sh
+npm run demo
+```
+
+Đã thử trên macOS Apple Silicon với Node.js 22, npm, uv, Python 3.13 và trình biên dịch C++17 của Xcode Command Line Tools. Trình khởi động tải và xác minh [1.000 mẫu IU](data/README.md), tạo môi trường Python, cài thư viện web nếu cần, biên dịch bộ xếp và dựng giao diện. Cần kết nối khi tải các gói lần đầu. Có thể đổi cổng bằng `SEAMNEST_PORT=8790 npm run demo`.
+
+Muốn dùng riêng tệp JSON của bạn, chạy `SEAMNEST_SKIP_DATA=1 npm run demo`. Lệnh này bỏ qua tải thư viện mẫu.
+
+Lần đầu mở với thư viện, hệ thống tính mẫu đầu tiên trong thư viện. Những lần sau, hệ thống mở lại lượt gần nhất. Nhấn **Tối ưu** để tính lại từ đầu vào. Chỉ một lượt chạy đồng thời trên máy. Khi dừng sớm, các phương án hợp lệ đã hoàn tất vẫn còn trong Lịch sử.
+
+## Demo trong 90 giây
+
+1. Vào **Thư viện rập**, tìm `000000`, dùng mẫu với chế độ **Cân bằng**, khe 1 mm và giới hạn 15 giây. Mở **So sánh** để chỉ ra sự khác nhau giữa xếp hộp bao và bám cạnh dài.
+2. Trên lần chạy tham chiếu, số bộ tăng từ 25 lên 30. Nhập 280 bộ và giá giả định 85.000 đ/m² ở **Hiệu quả sản xuất**. Số tấm mua nguyên giảm từ 12 xuống 10, tương đương 18 m² và 1.530.000 đ. Đổi thành 100 bộ, cả hai phương án cần 4 tấm. Đây là minh họa cách tính tiền khi làm tròn số tấm, chưa tính vải dư tái dùng.
+3. Bấm **Khe nhỏ nhất** để tô cặp gần nhất. Vào **Bàn giác sơ đồ**, chọn một mảnh, khóa rồi xếp lại. Có thể phóng to, kéo khung, xem từng bộ, lọc theo mã hoặc phát lại các mảnh theo thứ tự lưu trong kết quả.
+4. Bấm **Kiểm tra** để kiểm tra phương án theo tệp đầu vào hiện tại, hoặc mở một JSON kết quả khác. Xem lỗi theo chỉ số mảnh. Bấm **Xuất JSON** để lấy tọa độ đang chọn. SVG dùng xem/in và CSV dùng phân tích. Hai định dạng này không dùng chấm bài.
+5. Mở **Mô hình AI** để xem thứ tự đề xuất và kết quả đo. Nếu muốn minh họa cách cân bằng biên, thử `set_000846`. Lần đo tham chiếu tăng từ 26 bộ tốt nhất trong ba cách khởi tạo lên 33 bộ.
+
+## Chọn chế độ
+
+| Tên | CLI | Thời gian mặc định trên web | Cách dùng |
+| --- | --- | ---: | --- |
+| Nhanh | quick | 5 s | Ba cách khởi tạo, hộp bao và bốn lượt cân bằng biên nếu còn thời gian |
+| Cân bằng | auto | 15 s | Cân bằng biên, bám cạnh dài, lấp khe, ghép, nén và xếp lại |
+| Chuyên sâu | deep | 90 s | Thử dải hẹp tới 0,8 mm, góc lệch ±1,5° và thêm lượt sửa bố trí |
+| Demo IU | viewer | 15 s | Chỉ xoay bội 90°, giữ khoảng trống quanh từng cạnh và giới hạn 400 mảnh đủ bộ để nạp vào trang minh họa |
+
+**Khi trình diễn trên [trang IU](https://it-hackathon-2026.vercel.app/)**, chọn Demo IU rồi nhấn Tối ưu. Nhấn **Chép đầu vào** và dán trực tiếp vào ô JSON đầu vào trên trang. Chọn **Nạp bố trí** với tệp đã xuất từ lượt Demo IU. Chỉ dùng dữ liệu được phép chia sẻ. Giữ nguyên mã mảnh khi đối chiếu. Lệnh mở tệp đầu vào của trang có thể đổi mã sang A, B, C.
+
+Khi đối chiếu ngày 16/12/2026, trang minh họa có giới hạn khi đọc một số góc xoay. Chế độ Demo IU chỉ phục vụ trình diễn. Để đánh giá thuật toán theo đề, dùng Cân bằng hoặc Chuyên sâu và kiểm tra trực tiếp các đỉnh xuất ra. Chưa có kết quả từ bộ chấm chính thức hay dữ liệu ẩn.
+
+## Chạy ngoại tuyến theo đề
+
+Chuẩn bị môi trường và biên dịch trước khi tính giờ. Với máy đã chạy demo, dùng trực tiếp chương trình Python. Mỗi lệnh giải chỉ đọc hình học và mô hình tại máy. Không cần máy chủ, dữ liệu huấn luyện hay mạng khi giải.
+
+```sh
+.venv/bin/python -m engine.cli data/iu/train/set_000000.json --quality deep --seconds 100 -o .cache/output.json
+.venv/bin/python -m engine.cli data/iu/train/set_000000.json --check .cache/output.json
+```
+
+Dùng `-` thay đường dẫn để đọc stdin. Nếu bỏ `-o`, stdout chỉ chứa JSON kết quả. CLI dùng bộ hẹn giờ Unix và nhận 1 đến 110 giây, mặc định 45 giây. Nên chừa thời gian cho khởi động, đọc và ghi tệp trong giới hạn 120 giây. Mã thoát của `--check` là 0 khi hợp lệ, 1 khi có lỗi bố trí, 2 khi lỗi đọc hoặc dữ liệu. Có thể dùng `npm run --silent solve -- <input.json> --quality auto --seconds 15 -o <output.json>` trong môi trường phát triển.
+
+Tệp xuất có duy nhất trường `placements`. Mỗi mảnh có `piece_id`, `set_id` và `vertices` đúng thứ tự hoặc `center` cho hình tròn. Góc tọa độ ở dưới bên trái. Lượt giải không sử dụng tên tệp để tra cứu vị trí. JSON đã lưu trong lịch sử chỉ phục vụ mở lại hoặc giữ mảnh khi người dùng yêu cầu.
+
+## Kết quả kiểm chứng
+
+Mốc đo ngày 16/12/2026 dùng 200 tệp tách khỏi 800 tệp huấn luyện trong [dữ liệu công khai](https://github.com/miqua2308/ITHackathon). Cả 200 đầu vào đều là đa giác. Lấy một tấm 9 m² cho mỗi tệp. WA là diện tích thừa, càng nhỏ càng tốt.
+
+| Phương án | Tổng bộ | Dùng vải trung bình | Tổng WA |
+|---|---:|---:|---:|
+| Hộp bao | 2.802 | 60,20% | 716,465 m² |
+| Tốt nhất trong ba cách khởi tạo | 3.201 | 69,33% | 552,022 m² |
+| Cân bằng, bản trước | 3.377 | 73,08% | 484,592 m² |
+| **Cân bằng, bản hiện tại** | **3.662** | **79,06%** | **377,006 m²** |
+
+So với [bản trước](models/benchmarks/baseline.csv), phiên bản mới xếp thêm **285 bộ**, giảm **107,587 m²** vải thừa (22,20%). Số bộ tăng ở 175 mẫu và giữ nguyên ở 25 mẫu. So với kết quả tốt nhất trong ba cách khởi tạo, 195 mẫu tăng số bộ và 5 mẫu giữ nguyên.
+
+Nhóm đã dùng 48 mẫu đầu trong bảng gốc để thử tham số tìm kiếm. Trên 152 mẫu còn lại, tỷ lệ tận dụng tăng từ 73,10% lên 79,07%, tổng diện tích thừa giảm 22,20%. Cả 200 mẫu đã được dùng để so sánh các phiên bản mô hình. Kết quả chỉ phản ánh tập công khai.
+
+**200/200** sơ đồ qua kiểm tra hình học sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 84.807 mảnh. Khe nhỏ nhất đo được là 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình là 4,91 giây, dài nhất 13,50 giây. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi lần giải dùng một luồng C++ trên CPU. Thời gian và số bộ tìm được có thể thay đổi theo tải máy. [Kết quả từng mẫu](models/benchmarks/evaluation.csv) · [Tổng hợp](models/benchmarks/evaluation.json).
+
+**Đóng góp riêng của AI** được đo ở lượt đầu. Cách cố định được chọn trên tập huấn luyện đạt 67,8024% trên tập đánh giá. XGBoost với 16 đặc trưng đạt 67,8439%. Bổ sung 6 đặc trưng xếp thử nâng lên 67,9398%, đạt hoặc đồng hạng tốt nhất trong ba cách trên 149/200 mẫu. So với cách cố định có 18 lần tốt hơn, 14 lần thấp hơn. Phần lớn cải thiện tới từ việc thử nhiều cách và sửa bố trí. Tập đánh giá đã được dùng so sánh hai phiên bản, chưa đo trên tập kín độc lập. [Lần đầu](models/benchmarks/first-pass.json) · [Mô hình hiện tại](models/benchmarks/metrics.json).
+
+## Kiểm thử và huấn luyện lại
+
+| Lệnh | Thực hiện |
+|---|---|
+| `npm run dev` | Giao diện Vite 5186 và API 8786 |
+| `npm test` | Kiểm tra kiểu, dựng web, Ruff, pytest cho hình học, API và CLI |
+| `npm run test:ui` | Playwright dùng Chrome cài trên máy, thư mục lịch sử tạm, ảnh trong `.cache/screens` |
+| `npm run train` | Tạo lại 3.000 nhãn đã kiểm tra rồi huấn luyện XGBoost trên CPU |
+| `npm run train -- --fit-only` | Giữ bảng nhãn hiện có, chạy lại phần thăm dò và huấn luyện |
+| `npm run evaluate -- 5` | Chạy nhanh 5 mẫu đầu của tập đánh giá, ghi CSV tạm |
+| `npm run evaluate` | Đo lại đủ 200 mẫu và thay bảng tổng hợp, CSV trong `models/benchmarks/` |
+| `npm run evaluate -- --report-only` | Tính lại thống kê từ hai bảng CSV đã lưu |
+| `npm run data` | Tải nếu thiếu và xác minh phiên bản thư viện IU |
+
+Chỉ cần XGBoost và OpenMP khi huấn luyện. Trên macOS có thể cài OpenMP bằng `brew install libomp` nếu thiếu. Dùng seed 20261216 để tách mẫu. Sao lưu thư mục models trước nếu cần lưu số liệu cũ và khởi động lại máy chủ sau khi thay mô hình. Mô hình dự đoán dùng cây JSON, không cần Modal.
+
+## Cách tìm thêm một bộ
+
+1. **Giữ phương án tốt nhất.** Mỗi lần thử có mục tiêu rõ ràng là xếp trọn bộ thứ n + 1. Nếu thiếu một mảnh, lượt đó chỉ dùng để chọn hướng tìm kiếm tiếp theo.
+2. **Giảm khe khó dùng.** Bộ giải tính biên phải trên mỗi dải ngang. Khi chọn vị trí mới, nó xét cả diện tích trống bị kẹt và độ chênh giữa biên mới với hai dải bên cạnh. Một mảnh đặt hơi xa hơn có thể để lại khoảng trống liền mạch vừa cho mảnh lớn tiếp theo.
+3. **Đổi thứ tự và góc.** Bắt đầu bằng bốn thứ tự theo kích thước và số lượng. Thử đổi cặp trong thứ tự tốt, thay đổi trọng số tính điểm và khởi động lại khi chững. Ở chế độ Chuyên sâu, bổ sung các góc gần hướng hình bao.
+4. **Bỏ qua vị trí chắc chắn kém.** Dùng một số dải làm cận dưới cho tọa độ ngang. Lưu vị trí đã loại trong cùng lượt xếp và tính lại khi bắt đầu lượt mới. Kết quả cuối phải qua kiểm tra trên hình gốc.
+
+## Cấu trúc và giới hạn
+
+- `engine/nest.cpp` tạo biên từng dải, ghép cặp, duyệt khoảng trống và tháo một vùng để tìm chỗ cho trọn bộ kế tiếp. Góc xoay được lấy theo hình bao, cạnh dài và các góc lân cận. Đây là tìm kiếm heuristic, có thể bỏ sót góc tốt và khoảng lõm.
+- `engine/core.py` phân thời gian, xử lý mảnh khóa và giữ kết quả hợp lệ có số bộ cao nhất. Khi bằng số bộ, hệ thống ưu tiên phần nguyên khổ cuối tấm dài hơn. Theo đề, thời gian là tiêu chí xếp hạng khi tổng WA bằng nhau.
+- `engine/geometry.py` dùng Shapely và NumPy kiểm tra lại phép quay, thứ tự đỉnh, biên, số lượng theo bộ và khoảng cách. Hình tròn được tính bằng tâm và bán kính. Dung sai 0,000001 mm. Thuật toán dải thường cộng thêm 0,01 mm. Lưới đều có thể đạt đúng khe.
+- `engine/predict.py` dùng mô hình khi kích thước, loại hình, số mảnh và khe phù hợp tập huấn luyện. Với hình tròn, mảnh khóa hoặc cấu hình ngoài miền, hệ thống dùng các cách hình học. `engine/train.py` và `engine/evaluate.py` chỉ phục vụ thí nghiệm.
+- `engine/api.py` phục vụ trên máy cục bộ. Dữ liệu và các phương án lưu trong `.cache/history` cho tới khi xóa ở **Lịch sử**. Có thể đặt `SEAMNEST_HISTORY` sang thư mục riêng. Tùy chọn sáng tối và đơn giá ở bộ nhớ trình duyệt. Cần tách dữ liệu doanh nghiệp khỏi thư mục được công khai.
+- `web/src/` chứa React, TypeScript, SVG và Motion. Logo được lấy từ dự án ShipCODE tại UTE, màu và chuyển động tham khảo UTE và AWS TTS, bố cục tham khảo [Climate Lab](https://climatelab-shipcode.vercel.app/). Phông Be Vietnam Pro được đóng gói tại máy.
+- Bộ xếp thông thường giới hạn 28.000 mảnh và khoảng 1,2 triệu đỉnh trong mỗi phương án để tránh quá tải. Bộ kiểm tra nhận tối đa 100.000 mảnh. Chưa có xác nhận của xưởng về canh sợi, lỗi vải, định mức sử dụng thực tế hay điều khiển máy cắt.
+
+Xem thêm [nguồn nghiên cứu, giấy phép và phạm vi AI](docs/DE-CUONG-S1.md). Bản này phục vụ nghiên cứu và trình diễn vòng loại. Việc kế thừa ở chung kết phải theo [thể lệ cuộc thi](https://drive.google.com/file/d/1jIezSsPTNhp5ivj2uzhcDu2BRN-9w39J/view).
+
+## Đối chiếu hình học độc lập
+
+Để tái lập phép đo trong bảng trên, chạy hai lệnh sau. Mỗi kết quả được ghi vào `.cache/placements/`. Công cụ thứ hai đọc lại tọa độ, đối chiếu số bộ và khe nhỏ nhất với từng dòng trong CSV.
+
+```sh
+npm run evaluate -- --workers 4 --save
+.venv/bin/python tests/audit_polygons.py --all
+```
+
+Với tệp chỉ gồm đa giác, sau khi xuất JSON có thể đo lại bằng NumPy. Công cụ thứ hai dùng phân rã SVD cho phép quay, kiểm tra giao đoạn, chứa nhau và khoảng cách từ đỉnh tới đoạn thẳng. Công cụ này chạy trực tiếp trên các đỉnh đã in, độc lập với GEOS. Chạy Python bình thường để bật các phép kiểm tra.
+
+```sh
+.venv/bin/python tests/audit_polygons.py data/iu/train/set_000000.json .cache/output.json
+```
+
+| Mã mẫu | Cân bằng, số bộ / số mảnh | Khe nhỏ nhất đo lại (mm) | Demo IU, số bộ / số mảnh | Vi phạm hiển thị trên trang IU đối với Demo IU |
+|---|---:|---:|---:|---:|
+| 000000 | 30 / 360 | 1,010000 | 24 / 288 | 0 |
+| 000422 | 13 / 481 | 1,010000 | 10 / 370 | 0 |
+| 000589 | 29 / 841 | 1,010000 | 13 / 377 | 0 |
+| 000846 | 33 / 792 | 1,010000 | 16 / 384 | 0 |
+
+Cả tám sơ đồ minh họa qua kiểm tra độc lập. Dữ liệu trên trang IU được nạp sau khi trình duyệt đã ngắt mạng. Việc đối chiếu dừng ở chỉ báo vi phạm trên màn hình, không gửi bài.

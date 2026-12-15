@@ -1,0 +1,19 @@
+# Local datasets, drafts, run history and exports
+/.local/
+/data/iu/
+/data/.download-*/
+/.cache/
+*.zip
+*.log
+.env*
+.DS_Store
+
+# Build and dependency directories
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
