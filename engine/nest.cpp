@@ -37,7 +37,7 @@ struct Profile {
   int size() const { return (int)l.size(); }
   // A pinned piece can begin anywhere inside a strip.
   Profile(int i, const Shape &s, double angle, bool box, double sub = 0,
-          bool edgeBoxes = false)
+          bool edgeBoxes = false, bool euclidean = false)
       : id(i), a(angle) {
     vector<Point> v;
     double x0 = inf, y0 = inf, x1 = -inf, y1 = -inf;
@@ -71,7 +71,43 @@ struct Profile {
         lo = min(lo, t - R);
         hi = max(hi, t + R);
       };
-      if (s.radius > 0) {
+      if (euclidean) {
+        const double bottom = j * dy, top = (j + 1) * dy;
+        auto roundEnd = [&](Point q, double radius) {
+          double d = max({0., bottom - q.y, q.y - top});
+          if (d > radius)
+            return;
+          double dx = sqrt(max(0., radius * radius - d * d));
+          lo = min(lo, q.x - dx);
+          hi = max(hi, q.x + dx);
+        };
+        if (s.radius > 0)
+          roundEnd({x, y}, s.radius + R);
+        else {
+          // The boundary of a segment swept by a disk consists of two
+          // parallel lines and two semicircles. Clip each to the strip.
+          auto prev = v.back();
+          for (auto q : v) {
+            roundEnd(q, R);
+            if (min(prev.y, q.y) <= high && max(prev.y, q.y) >= low &&
+                prev.y != q.y) {
+              double dx = q.x - prev.x, sy = q.y - prev.y,
+                     t = R / hypot(dx, sy);
+              for (double sign : {t, -t}) {
+                double px = prev.x - sign * sy, py = prev.y + sign * dx;
+                for (double cut : {bottom, top}) {
+                  double alpha = (cut - py) / sy;
+                  if (alpha >= 0 && alpha <= 1) {
+                    lo = min(lo, px + alpha * dx);
+                    hi = max(hi, px + alpha * dx);
+                  }
+                }
+              }
+            }
+            prev = q;
+          }
+        }
+      } else if (s.radius > 0) {
         double dist = max({0., low - y, y - high});
         double b = sqrt(max(0., s.radius * s.radius - dist * dist));
         take(x - b);
@@ -209,9 +245,9 @@ struct Solver {
   vector<int> order;
   vector<Pose> locked, warm;
   int mode;
-  bool fill, paired;
+  bool fill, paired, targetOnly = false;
   void prepare() {
-    paired = (mode == 3 || mode == 5);
+    paired = (mode == 3 || mode == 5 || mode == 16);
     fill = mode >= 4 || !locked.empty();
     singles.resize(shapes.size());
     pairs.resize(shapes.size());
@@ -242,11 +278,13 @@ struct Solver {
         for (int j = 0; j < (s.radius ? 1 : 2); j++) {
           int start = singles[i].size();
           for (int t = 0; t < (s.radius || mode == 0 ? 1 : 2); t++) {
-            Profile f(i, s, a + j * pi / 2 + t * pi, mode == 0, 0, mode == 10);
+            Profile f(i, s, a + j * pi / 2 + t * pi, mode == 0, 0, mode == 10,
+                      mode >= 17);
             if (f.size() && f.size() <= H && f.w <= L + 1e-8)
               singles[i].push_back({f, {{i, f.a, f.x, f.y}}});
           }
-          if (paired && singles[i].size() == size_t(start + 2)) {
+          if (paired && (mode != 16 || s.area > .002 * W * W) &&
+              singles[i].size() == size_t(start + 2)) {
             for (int t = 0; t < 2; t++) {
               auto duo =
                   interlock(singles[i][start + t], singles[i][start + 1 - t]);
@@ -315,6 +353,17 @@ struct Solver {
     const double penalty =
         policy ? policy->cavity : (seed ? 70. + rng() % 330 : 185.);
     const double width = policy ? policy->width : .34;
+    // A placement flush with a fabric edge only has one exposed junction.
+    // Also try lining up copies of the same pattern in horizontal bands.
+    const bool bands = mode == 15 || mode == 17 || mode == 18;
+    const double border = mode == 14                   ? .06 * (W - 2 * R)
+                          : (mode == 16 || mode == 19) ? .12 * (W - 2 * R)
+                                                       : 0.;
+    vector<int> starts, ends;
+    if (bands) {
+      starts.assign(H + 1, -1);
+      ends.assign(H + 1, -1);
+    }
     for (int code : seq) {
       if (expired())
         return {};
@@ -335,6 +384,7 @@ struct Solver {
         const int anchor = item.anchor;
 
         const double scale = penalty * dy / area;
+        const double reward = bands ? .6 * sqrt(area) : border;
         for (int y = 0; y + k <= H; y++) {
           if ((y & 255) == 0 && expired())
             return {};
@@ -350,28 +400,41 @@ struct Solver {
             auto first = lower_bound(
                 slots.begin(), slots.end(), holeFloor,
                 [](const auto &h, double x) { return h.second < x; });
-            for (auto slot = first; slot != slots.end(); ++slot) {
+            bool exhausted = false;
+            for (auto slot = first; slot != slots.end() && !exhausted; ++slot) {
               const auto [l, r] = *slot;
               if (r - l < f.r[anchor] - f.l[anchor])
                 continue;
               double x = max(item.floor[y], l - f.l[anchor]),
                      limit = r - f.r[anchor];
+              // Every scanned row accepts [x, safeUntil]. Moving right only
+              // invalidates that prefix when the first of its slots ends.
+              double safeUntil = inf;
               int t = 0;
-              while (t < k && x <= limit && (!filled || x < bx)) {
-                const auto &holes = rows[y + t].holes;
+              while (t < k && x <= limit) {
+                // Scan the ends first, alternating towards the middle.
+                const int j = t % 2 ? k - 1 - t / 2 : t / 2;
+                const auto &holes = rows[y + j].holes;
                 auto it = lower_bound(
-                    holes.begin(), holes.end(), x + f.r[t],
+                    holes.begin(), holes.end(), x + f.r[j],
                     [](auto h, double right) { return h.second < right; });
                 if (it == holes.end()) {
-                  nextFloor = min(nextFloor, max(x, rows[y + t].end - f.l[t]));
+                  // Later anchor slots are farther right. This row has no
+                  // slot left for any of them until its skyline grows.
+                  exhausted = true;
+                  nextFloor = min(nextFloor, max(x, rows[y + j].end - f.l[j]));
                   break;
                 }
-                if (it->first <= x + f.l[t] + 1e-9) {
+                if (it->first <= x + f.l[j] + 1e-9) {
+                  safeUntil = min(safeUntil, it->second - f.r[j]);
                   t++;
                   continue;
                 }
-                x = it->first - f.l[t] + 1e-8;
-                t = 0;
+                x = it->first - f.l[j] + 1e-8;
+                if (x > safeUntil) {
+                  t = 0;
+                  safeUntil = inf;
+                }
               }
               if (t == k) {
                 filled = true;
@@ -392,9 +455,25 @@ struct Solver {
           double x = max(
               {0., surface[0] - left[0], surface[k - 1] - left[k - 1],
                surface[k / 2] - left[k / 2], surface[anchor] - left[anchor]});
+          if (policy && x + f.w > L + 1e-8)
+            continue;
+          double bonus = 0;
+          if (!y || y + k == H)
+            bonus = reward;
+          else if (bands) {
+            const double alignment = (W - 2 * R) * (65. / 1500.);
+            if (starts[y] == id || ends[y + k] == id)
+              bonus = alignment;
+            else if (starts[y + k] == id || ends[y] == id)
+              bonus = .8 * alignment;
+            else if (starts[y] >= 0 || ends[y + k] >= 0 || starts[y + k] >= 0 ||
+                     ends[y] >= 0)
+              bonus = .4 * alignment;
+          }
+          // The same bonus must be included in the pruning bound.
           if (x + width * f.w +
                   scale * (x * k + f.sum - prefix[y + k] + prefix[y]) >
-              best + 1e-7)
+              best + bonus + 1e-7)
             continue;
           for (int j = 0; j < k; j++)
             x = max(x, surface[j] - left[j]);
@@ -411,6 +490,11 @@ struct Solver {
             if (y + k < H)
               cost += policy->join * abs(x + f.r[k - 1] - edge[y + k]);
           }
+          // A second policy favours long edges parallel to the roll. Keep
+          // the other orientations available wherever they close a gap.
+          if (mode == 18 && f.h > f.w && area > W * W / 150.0)
+            cost += (W - 2 * R) / 12.;
+          cost -= bonus;
           if (cost < best) {
             best = cost;
             bx = x;
@@ -426,6 +510,8 @@ struct Solver {
         rows[by + t].mark(bx + f.l[t], bx + f.r[t]);
       for (auto b : chosen->parts)
         ans.poses.push_back({id, b.a, b.x + bx - R, b.y + by * dy - R});
+      if (bands)
+        starts[by] = ends[by + f.size()] = id;
       ans.used = max(ans.used, bx + f.w);
       if (progress)
         *progress += shapes[id].area * chosen->parts.size();
@@ -435,7 +521,8 @@ struct Solver {
     return ans;
   }
   void improve(Layout &champion, int upper, int lower, int rounds) {
-    mt19937 rng(1237 + mode + H);
+    // Use the same sequence of order changes when comparing edge policies.
+    mt19937 rng(1237 + (mode >= 14 ? 11 : mode) + H);
     Policy best{order};
     double bestProgress = -1;
     int stalled = 0;
@@ -534,9 +621,9 @@ struct Solver {
       }
       lo = champion.n;
     }
-    if (mode >= 11 && mode <= 13) {
+    if (mode >= 11 && mode <= 19) {
       // A cold run needs a useful initial scale for very small pieces.
-      if (!champion.n) {
+      if (!champion.n && !targetOnly) {
         const Policy initial{order};
         while (hi > lo + 1 && !expired()) {
           const int n = lo + (hi - lo) / 2;
@@ -628,6 +715,7 @@ int main() {
     if (!cin)
       return 2;
   }
+  cin >> s.targetOnly;
   auto res = s.search(upper, lower, rounds);
   cout << setprecision(17) << res.n << " " << res.used << " " << res.pairs
        << " " << res.filled << " " << res.repairs << " " << expired() << "\n";

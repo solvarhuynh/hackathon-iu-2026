@@ -47,7 +47,7 @@ export type Ticket = Config & {
 };
 export type Job = Ticket & {
   data: Input;
-  choice: { ai: boolean; order: number[]; gain: number[] };
+  choice: { ai: boolean; order: number[]; modes?: number[]; gain: number[] };
   best: number;
   m: number;
   area: number;
@@ -69,6 +69,7 @@ export type Info = {
     single: number[];
     best3: number;
     trainBest: number;
+    features: number;
     wins: number;
     losses: number;
   };

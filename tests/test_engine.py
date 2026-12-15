@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from engine import api
-from engine.core import solve, trial
+from engine.core import lattice, rectangle_grid, solve, trial
 from engine.geometry import ROOT, TRAIN, Problem, check, placed
 from engine.predict import recommend
 
@@ -133,7 +133,50 @@ def test_tight_cases(data, count):
     assert report["valid"] and report["n"] == count
 
 
-@pytest.mark.parametrize("mode", [*range(8), 11, 12, 13])
+@pytest.mark.parametrize("quantity", [1, 2, 3])
+def test_rotated_blocks(quantity):
+    # A single grid holds 3. Two orthogonal blocks fit 4 before rounding to kits.
+    piece = {
+        **rect,
+        "vertices": [[10, 1], [16, 1], [16, 4], [10, 4]],
+        "quantity": quantity,
+    }
+    p = Problem({"L": 12, "W": 12, "pieces": [piece]})
+    plan = rectangle_grid(p, 1)
+    r = check(p, plan)
+    assert r["valid"] and r["n"] == 4 // quantity
+    assert r["minGap"] == pytest.approx(1)
+
+
+@pytest.mark.parametrize("length,width", [(36, 31), (31, 36)])
+def test_adjustable_stagger(length, width):
+    # Equal spacing fits six and half-pitch staggering fits eight. A 4 mm
+    # offset keeps all three columns in each of three rows.
+    p = Problem({"L": length, "W": width, "pieces": [{**disc, "radius": 5}]})
+    layout = lattice(p, 1)
+    r = check(p, layout)
+    assert r["valid"] and r["n"] == 9
+    assert r["minGap"] == pytest.approx(1)
+
+
+def test_offset_bound():
+    square = {**rect, "quantity": 1, "vertices": [[0, 0], [1, 0], [1, 1], [0, 1]]}
+    p = Problem({"L": 3, "W": 3, "pieces": [square]})
+    assert p.bound(1) == 4  # Diameter bound alone permits 6.
+    assert p.bound(2) == 2
+    assert check(p, rectangle_grid(p, 1))["n"] == p.bound(1)
+    mixed = Problem({"L": 800, "W": 400, "pieces": [concave, disc, rect]})
+    # A concavity must use the hull perimeter, not the longer input path.
+    assert mixed.hull_perimeter == pytest.approx(
+        280 + math.hypot(100, 100) + 100 * math.pi + 2 * 280
+    )
+    for g in (1, 3, 10):
+        plan, _ = trial(mixed, 17, gap=g, rounds=2)
+        result = check(mixed, plan, g)
+        assert result["valid"] and result["n"] <= mixed.bound(g)
+
+
+@pytest.mark.parametrize("mode", [*range(8), *range(11, 20)])
 def test_all_modes(mode):
     p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
     plan, meta = trial(p, mode, seconds=5, gap=1.5, rounds=2)
@@ -141,7 +184,7 @@ def test_all_modes(mode):
     assert r["n"] > 0 and r["valid"] and not meta["aborted"] and r["n"] <= p.bound(1.5)
 
 
-@pytest.mark.parametrize("mode", [11, 12, 13])
+@pytest.mark.parametrize("mode", range(11, 20))
 def test_refinement_respects_incumbent_and_pins(mode):
     p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
     original, _ = trial(p, 1, gap=1.5)
@@ -150,6 +193,12 @@ def test_refinement_respects_incumbent_and_pins(mode):
     plan, _ = trial(p, mode, gap=1.5, pins=pins, warm=original, rounds=4)
     assert plan[:2] == pins and len(plan) >= len(original)
     assert check(p, plan, 1.5)["valid"]
+    goal = len(original) // p.m + 1
+    restart, _ = trial(p, mode, gap=1.5, pins=pins, target=goal, rounds=4)
+    if restart:
+        assert restart[:2] == pins and check(p, restart, 1.5)["valid"]
+        assert len(restart) >= p.m * goal
+    assert len(restart or []) == (len(plan) if len(plan) > len(original) else 0)
 
 
 def test_model_split():
@@ -162,10 +211,21 @@ def test_model_split():
     assert len(hold) == 200 and len(fit) == 1000
     names = {x["file"] for x in hold}
     assert len(names) == 200 and len({x["case"] for x in fit} - names) == 800
+    metrics = json.loads((ROOT / "models" / "benchmarks" / "metrics.json").read_text())
+    configs = metrics["crossValidation"]
+    selected = max(configs, key=lambda r: r["meanUtil"])
+    assert len(configs) == 6 and all(
+        selected[k] == metrics[k] for k in ("features", "trees", "depth")
+    )
     for r in hold[:5]:
         p = Problem(json.loads((TRAIN / (r["file"] + ".json")).read_text()))
         decision = recommend(p, 1, [])
         assert decision["ai"] and decision["order"][0] == int(r["first_mode"])
+        assert sorted(decision["order"]) == metrics["modes"]
+        predicted = decision["modes"][decision["gain"].index(max(decision["gain"]))]
+        assert predicted == decision["order"][0]
+        plan, _ = trial(p, predicted, rounds=0)
+        assert len(plan) == p.m * int(r["first_n"])
     assert not recommend(Problem(example), 1, [])["ai"]
 
 

@@ -8,7 +8,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
-from .core import solve
+from .core import MODES, solve, trial
 from .geometry import ROOT, TRAIN, Problem, check
 
 
@@ -16,6 +16,8 @@ def evaluate(row, save=False):
     name = row["file"]
     p = Problem(json.loads((TRAIN / (name + ".json")).read_text()))
     first = None
+    first_n = None
+    cold = []
     best = -1
     box = None
     title = ""
@@ -23,11 +25,14 @@ def evaluate(row, save=False):
     bad = 0
 
     def emit(event, info, plan=None):
-        nonlocal first, best, title, box, attempts, bad
+        nonlocal first, first_n, best, title, box, attempts, bad
         if event == "result":
             attempts += 1
             if first is None:
                 first = info["mode"]
+                first_n = info["n"]
+            if attempts <= 3:
+                cold.append(info["n"])
             if info["mode"] == 0:
                 box = info["n"]
             if info["improved"]:
@@ -42,7 +47,7 @@ def evaluate(row, save=False):
     elapsed = time.monotonic() - start
     blob = json.dumps({"placements": output}, allow_nan=False, separators=(",", ":"))
     result = check(p, json.loads(blob)["placements"])
-    if not result["valid"] or result["n"] != best:
+    if not result["valid"] or result["n"] != best or best > p.bound(1):
         raise ValueError(name)
     if save:
         path = ROOT / ".cache" / "placements" / (name + ".json")
@@ -53,6 +58,10 @@ def evaluate(row, save=False):
         file=name,
         first=first,
         expected=int(row["first_mode"]),
+        first_n=first_n,
+        matches_labels=first_n == int(row["first_n"])
+        and max(cold) == int(row["best3_n"]),
+        upper=p.bound(1),
         n_box=box,
         n_best3=int(row["best3_n"]),
         n=best,
@@ -68,11 +77,51 @@ def evaluate(row, save=False):
     )
 
 
+def pilot(d, workers):
+    """Offline diagnostic only. Reconstruct a better solution from scratch."""
+    with (d / "previous.csv").open() as f:
+        rows = list(csv.DictReader(f))[:48]
+    strategies = [(11, 2), (14, 2), (15, 2), (17, 2), (18, 2.5), (16, 3), (19, 1.4)]
+
+    def case(row):
+        p = Problem(json.loads((TRAIN / (row["file"] + ".json")).read_text()))
+        before = int(row["n"])
+        out = dict(file=row["file"], previous=before)
+        for mode, step in strategies:
+            placements, meta = trial(
+                p, mode, seconds=15, step=step, target=before + 1, rounds=12
+            )
+            r = check(p, placements)
+            if meta["aborted"] or not r["valid"] or (r["n"] and r["n"] <= before):
+                raise ValueError((row["file"], mode))
+            out[f"mode{mode}"] = max(0, r["n"] - before)
+        return out
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(case, rows))
+    keys = [f"mode{mode}" for mode, _ in strategies]
+    with (d / "pilot.csv").open("w") as f:
+        writer = csv.DictWriter(
+            f, fieldnames=["file", "previous", *keys], lineterminator="\n"
+        )
+        writer.writeheader()
+        writer.writerows(results)
+    for (mode, step), k in zip(strategies, keys, strict=True):
+        print(MODES[mode], step, sum(r[k] > 0 for r in results))
+    print("Combined", sum(any(r[k] for k in keys) for r in results))
+
+
 def main():
     d = ROOT / "models" / "benchmarks"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("count", type=int, nargs="?", default=200)
-    parser.add_argument("--report-only", action="store_true")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--report-only", action="store_true")
+    action.add_argument(
+        "--pilot",
+        action="store_true",
+        help="Compare individual search policies on the 48 tuning cases",
+    )
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument(
         "--save",
@@ -84,6 +133,8 @@ def main():
         return report_only(d)
     if not 1 <= args.count <= 200 or args.workers < 1:
         parser.error("Use 1-200 samples and at least one worker.")
+    if args.pilot:
+        return pilot(d, args.workers)
     with (d / "holdout.csv").open() as f:
         rows = list(csv.DictReader(f))[: args.count]
     if args.save:
@@ -160,11 +211,18 @@ def report_only(d):
             return list(csv.DictReader(f))
 
     rows = read("evaluation.csv")
-    baseline = read("baseline.csv")
+    baseline = read("previous.csv")
+    if len(rows) != len(baseline) or {r["file"] for r in rows} != {
+        r["file"] for r in baseline
+    }:
+        raise ValueError("Benchmark inputs changed")
     report = summary(rows)
     report["comparison"] = comparison(rows, baseline)
+    report["labelMismatch"] = sum(r["matches_labels"] != "True" for r in rows)
+    report["reachedBound"] = sum(int(r["n"]) == int(r["upper"]) for r in rows)
     # The first 48 baseline cases were used to tune the search parameters.
     pilot = {r["file"] for r in baseline[:48]}
+    report["pilot"] = comparison([r for r in rows if r["file"] in pilot], baseline)
     report["outsidePilot"] = comparison(
         [r for r in rows if r["file"] not in pilot], baseline
     )

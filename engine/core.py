@@ -20,10 +20,16 @@ MODES = [
     "Cân bằng biên",
     "Bám cạnh dài",
     "Tinh chỉnh góc",
+    "Bám mép vải",
+    "Căn theo dải",
+    "Ghép cặp sát mép",
+    "Căn dải theo biên cong",
+    "Ưu tiên chiều dài",
+    "Ép biên cong",
 ]
 
 
-def encode(problem, mode, gap, step, pins, rounds, seconds, warm):
+def encode(problem, mode, gap, step, pins, rounds, seconds, warm, target=0):
     # Keep a 0.01 mm working allowance, never included at the cloth edges.
     # Bound the amount of memory used on pathological tiny shapes.
     max_count = min(
@@ -41,7 +47,7 @@ def encode(problem, mode, gap, step, pins, rounds, seconds, warm):
         # Only the separate viewer preset uses the demo site's display cap.
         max_count = min(max_count, 400 // problem.m)
     upper = min(problem.bound(gap), max_count)
-    lower = max([1] + [p["set_id"] for p in pins])
+    lower = max([1, target] + [p["set_id"] for p in pins])
     rows = [
         f"{problem.L} {problem.W} {gap + 0.01} {step} {len(problem.ps)} {mode} {upper} {lower} {rounds} {int(seconds * 1000)}"
     ]
@@ -55,6 +61,9 @@ def encode(problem, mode, gap, step, pins, rounds, seconds, warm):
     rows.extend(" ".join(map(str, fit(problem, p))) for p in pins)
     rows.append(str(len(warm)))
     rows.extend(" ".join(map(str, fit(problem, p))) for p in warm)
+    # A complete restart only needs the next target and the operator locks.
+    # The Python side retains the last verified incumbent.
+    rows.append(str(int(target > 0)))
     return "\n".join(rows) + "\n", upper
 
 
@@ -68,8 +77,9 @@ def trial(
     rounds=6,
     warm=(),
     cancel=None,
+    target=0,
 ):
-    data, cap = encode(problem, mode, gap, step, pins, rounds, seconds, warm)
+    data, cap = encode(problem, mode, gap, step, pins, rounds, seconds, warm, target)
     start = time.monotonic()
     if not cap:
         return [], dict(
@@ -135,23 +145,27 @@ def trial(
 
 
 def lattice(p, gap):
-    """Triangular lattice for identical circles, allowing contact with the roll edge."""
+    """Stagger rows in either direction, using the available slack at the edge."""
     r = p.r[0]
     pitch = 2 * r + gap
     best = []
-    for L, W, swap in [(p.L, p.W, False), (p.W, p.L, True)]:
-        for stagger in (True, False):
+    for length, width, swap in [(p.L, p.W, False), (p.W, p.L, True)]:
+        if min(length, width) < 2 * r:
+            break
+        slack = (length - 2 * r) % pitch
+        # A half-pitch offset can lose a circle on every other row.
+        # The largest offset that preserves all columns may do better.
+        for shift in (pitch / 2, min(slack, pitch / 2), 0):
             points = []
-            row = 0
-            while len(points) < 28000:
-                y = r + row * pitch * (math.sqrt(3) / 2 if stagger else 1)
-                if y + r > W:
-                    break
-                x = r + (0.5 * pitch if stagger and row % 2 else 0)
-                while x + r <= L and len(points) < 28000:
+            rise = math.sqrt(pitch**2 - shift**2)
+            for row in range(1 + int((width - 2 * r + 1e-8) / rise)):
+                y = r + row * rise
+                x = r + (shift if row % 2 else 0)
+                while x + r <= length + 1e-8 and len(points) < 28000:
                     points.append([y, x] if swap else [x, y])
                     x += pitch
-                row += 1
+                if len(points) == 28000:
+                    break
             if len(points) > len(best):
                 best = points
     return [
@@ -161,31 +175,38 @@ def lattice(p, gap):
 
 
 def rectangle_grid(p, gap):
-    # Permit exact 1 mm contacts on regular grids. No working offset is
-    # necessary because every exported placement is checked analytically.
-    choices = []
+    """Enumerate one straight cut with independently rotated regular blocks."""
+    blocks = []
     for quarter in (0, math.pi / 2):
         a = p.angles[0] + quarter
         z = p.orig[0] * complex(math.cos(a), math.sin(a))
-        w = float(z.real.max() - z.real.min())
-        h = float(z.imag.max() - z.imag.min())
+        w, h = float(z.real.max() - z.real.min()), float(z.imag.max() - z.imag.min())
         if abs(w * h - p.area / p.m) > 1e-5:
             return None
-        nx = int((p.L + gap + 1e-8) / (w + gap))
-        ny = int((p.W + gap + 1e-8) / (h + gap))
-        total = min(28000, nx * ny) // p.m * p.m
-        choices.append(
-            (total, a, nx, ny, w, h, float(z.real.min()), float(z.imag.min()))
-        )
-    count, a, _, ny, w, h, mx, my = max(choices)
-    return [
-        placed(
-            p,
-            (0, a, (j // ny) * (w + gap) - mx, (j % ny) * (h + gap) - my),
-            j // p.m + 1,
-        )
-        for j in range(count)
-    ]
+        blocks.append((a, w + gap, h + gap, float(z.real.min()), float(z.imag.min())))
+
+    # Work in pitches including the gap. The final gap lies outside the sheet.
+    best = 0
+    rows = []
+    for vertical in (True, False):
+        length, width = (p.L, p.W) if vertical else (p.W, p.L)
+        u, v = (1, 2) if vertical else (2, 1)
+        a, b = blocks
+        across = length + gap + 1e-8
+        na, nb = (int((width + gap + 1e-8) / block[v]) for block in blocks)
+        for i in range(int(across / a[u]) + 1):
+            j = max(0, int((across - i * a[u]) / b[u]))
+            total = min(28000, i * na + j * nb) // p.m * p.m
+            if total > best:
+                best = total
+                rows = [(vertical, a, 0, i, na), (vertical, b, i * a[u], j, nb)]
+    out = []
+    for vertical, (angle, dx, dy, mx, my), offset, count, size in rows:
+        for k in range(min(best - len(out), count * size)):
+            i, j = divmod(k, size)
+            x, y = (offset + i * dx, j * dy) if vertical else (j * dx, offset + i * dy)
+            out.append(placed(p, (0, angle, x - mx, y - my), len(out) // p.m + 1))
+    return out
 
 
 def solve(
@@ -319,19 +340,31 @@ def solve(
     if preview:
         schedule = [(10, 3.0, budget, 0)]
     elif quality == "quick":
-        schedule.append((11, 3.0, budget, 4))
+        schedule += [(17, 2.0, min(1.5, budget), 5), (18, 2.5, budget, 5)]
     else:
         schedule += [
-            (11, 2.0, min(4.0, budget * 0.32), 12),
-            (12, 3.0, min(3.0, budget * 0.23), 14),
+            (17, 2.0, 2.2, 12),
+            (18, 2.5, 1.8, 12),
+            (16, 3.0, 1.0, 12),
+            (14, 2.0, 1.7, 12),
+            (11, 2.0, 1.7, 12),
+            (19, 1.4, 1.9, 12),
+            (15, 3.0, 1.0, 12),
+            (12, 3.0, 1.6, 14),
             (6, 3.0, 1.0, 0),
             (4, 4.0, 1.2, 0),
             (5, 4.0, 1.5, 4),
             (7, 3.0, 1.5, 10),
-            (11, 1.5, min(3.5, budget * 0.3), 6),
+            (11, 1.5, 1.5, 6),
+            (17, 1.25, 2.4, 16),
+            (18, 1.8, 2.0, 14),
         ]
     if quality == "deep":
         schedule += [
+            (17, 0.8, 10.0, 52),
+            (18, 1.0, 9.0, 40),
+            (19, 0.9, 8.0, 40),
+            (16, 1.5, 4.0, 40),
             (13, 2.5, 9.0, 40),
             (11, 1.0, 14.0, 30),
             (12, 1.5, 14.0, 36),
@@ -346,7 +379,8 @@ def solve(
         label = MODES[mode]
         if any(i == mode for i, *_ in schedule[:idx]):
             label += f" · {step:g} mm".replace(".", ",")
-        refine = mode in (7, 11, 12, 13)
+        # The three learned starts run independently at training resolution.
+        refine = mode == 7 or (mode >= 11 and rounds > 0)
         emit("phase", dict(title=label, index=idx, total=len(schedule)))
         try:
             plan, meta = trial(
@@ -357,7 +391,8 @@ def solve(
                 step=step,
                 pins=pins,
                 rounds=rounds,
-                warm=best if refine and best else (),
+                warm=best if mode == 7 and best else (),
+                target=bestn + 1 if mode >= 11 and refine and best else 0,
                 cancel=cancel,
             )
         except subprocess.TimeoutExpired:
@@ -368,7 +403,7 @@ def solve(
         if plan is None or (not plan and meta["aborted"]):
             emit("skip", dict(title=label, reason="Chưa tìm được sơ đồ đủ bộ."))
             continue
-        if refine and best and len(plan) == len(best):
+        if refine and best and len(plan) <= len(best):
             emit(
                 "skip",
                 dict(

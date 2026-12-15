@@ -358,6 +358,8 @@ export function Pieces({
 export function Performance({ job, info }: { job?: Job | null; info: Info }) {
   const m = info.training;
   const ev = info.evaluation;
+  // Earlier jobs index gains by modes 1, 2 and 3.
+  const modes = job?.choice.modes ?? [1, 2, 3];
   return (
     <div className="flow">
       <div className="duo">
@@ -372,9 +374,11 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
                 <div className="rank" key={id}>
                   <span className="chip">{i + 1}</span>
                   <b>{info.modes[id]}</b>
-                  <em title="Chênh lệch dự đoán so với xếp từng bộ, tính theo điểm phần trăm">
-                    {job.choice.gain[id - 1] > 0 ? "+" : ""}
-                    {fmt(job.choice.gain[id - 1], 2)} đpt
+                  <em
+                    title={`Chênh lệch so với ${info.modes[modes[0]]}, tính theo điểm phần trăm`}
+                  >
+                    {job.choice.gain[modes.indexOf(id)] > 0 ? "+" : ""}
+                    {fmt(job.choice.gain[modes.indexOf(id)], 2)} đpt
                   </em>
                 </div>
               ))}
@@ -405,7 +409,11 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
                 <b>{fmt(job.bound)} bộ</b>
               </div>
               <div className="kv">
-                <span>Đã xếp được</span>
+                <span>
+                  {job.results[job.best]?.n === job.bound
+                    ? "Đạt cận trên"
+                    : "Đã xếp được"}
+                </span>
                 <b>{job.results[job.best]?.n ?? 0} bộ</b>
               </div>
             </>
@@ -477,10 +485,9 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         <summary>Phương pháp và nguồn dữ liệu</summary>
         {m && (
           <p className="note">
-            {m.train} mẫu huấn luyện · {m.holdout} mẫu đánh giá · 16 đặc trưng
-            hình học và 6 đặc trưng xếp thử. Hai phiên bản dùng chung tập đánh
-            giá. Đã thử tham số tìm kiếm trên 48 mẫu. Chưa có điểm trên bộ test
-            ẩn.
+            {m.train} mẫu huấn luyện · {m.holdout} mẫu đánh giá · {m.features}{" "}
+            đặc trưng. Chọn mô hình bằng kiểm định chéo 5 phần. Đã dùng 48 mẫu
+            đánh giá để thử tham số xếp. Chưa có điểm trên bộ test ẩn.
           </p>
         )}
         {ev && (
@@ -490,9 +497,9 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
           </p>
         )}
         <p className="note">
-          AI dự đoán mức tăng so với xếp từng bộ, tính bằng điểm phần trăm. Bộ
-          kiểm tra hình học xác nhận tọa độ. Codex hỗ trợ nghiên cứu, thiết kế,
-          lập trình và kiểm thử.
+          AI dự đoán chênh lệch so với {info.modes[modes[0]]}, tính bằng điểm
+          phần trăm. Bộ kiểm tra hình học xác nhận tọa độ. Codex hỗ trợ nghiên
+          cứu, thiết kế, lập trình và kiểm thử.
         </p>
         <div className="tools wrap">
           {[

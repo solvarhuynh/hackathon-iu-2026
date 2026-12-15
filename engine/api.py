@@ -179,7 +179,9 @@ def about():
         "name": "SeamNest",
         "modes": MODES,
         "samples": list(files),
-        "evaluation": json.loads((ROOT / "models/benchmarks/evaluation.json").read_text())
+        "evaluation": json.loads(
+            (ROOT / "models/benchmarks/evaluation.json").read_text()
+        )
         if (ROOT / "models/benchmarks/evaluation.json").exists()
         else None,
         "training": json.loads((ROOT / "models/benchmarks/metrics.json").read_text())

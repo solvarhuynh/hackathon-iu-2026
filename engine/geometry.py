@@ -65,6 +65,7 @@ class Problem:
         self.angles = []
         self.counts = {}
         dd = 0
+        self.hull_perimeter = 0.0
         areas = []
         hulls = []
         boxes = []
@@ -98,6 +99,7 @@ class Problem:
                 hull = area
                 aspect = 1.0
                 angle = 0.0
+                perimeter = 2 * math.pi * r
                 diam = 2 * r
                 z = np.array([], dtype=complex)
             else:
@@ -116,7 +118,9 @@ class Problem:
                 )
                 angle, box, aspect = rectangle(shape)
                 area = shape.area
-                hull = shape.convex_hull.area
+                convex = shape.convex_hull
+                hull = convex.area
+                perimeter = convex.length
                 diam = float(abs(z[:, None] - z).max())
                 r = 0
             self.r.append(r)
@@ -129,6 +133,7 @@ class Problem:
             aspects.append(aspect)
             verts.append(len(z))
             dd += diam * q
+            self.hull_perimeter += perimeter * q
         self.m = sum(self.counts.values())
         require(self.m <= 40, "Tổng số mảnh trong một bộ vượt quá 40.")
         self.area = sum(areas)
@@ -156,17 +161,18 @@ class Problem:
                 ],
             )
         )
-        self.diameter = dd
 
     def bound(self, g):
-        return min(
-            math.floor((self.L + 2 * EPS) * (self.W + 2 * EPS) / self.area),
-            math.floor(
-                (self.L + g + EPS)
-                * (self.W + g + EPS)
-                / (self.area + (g - EPS) * self.diameter)
-            ),
-        )
+        # The g/2 offsets have disjoint interiors. Dilation of a connected
+        # piece adds at least as much area as dilation of its convex hull
+        # (see docs/NGHIEN-CUU.md). Include checker tolerances on both sides.
+        r = (g - EPS) / 2
+        length, width = self.L + 2 * EPS, self.W + 2 * EPS
+        disc = math.pi * r * r
+        sheet = length * width
+        expanded = sheet + 2 * r * (length + width) + disc
+        kit = self.area + r * self.hull_perimeter + self.m * disc
+        return math.floor(min(sheet / self.area, expanded / kit) + 1e-10)
 
 
 def fit(problem, p):

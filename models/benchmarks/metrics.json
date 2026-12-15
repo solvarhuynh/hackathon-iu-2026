@@ -1,21 +1,67 @@
 {
   "train": 800,
   "holdout": 200,
-  "seed": 20261216,
-  "trainBest": 1,
-  "single": [
-    67.8024,
-    67.6592,
-    66.2163
+  "modes": [
+    11,
+    17,
+    18
   ],
-  "ai": 67.9398,
-  "best3": 69.3321,
-  "top1": 149,
-  "wins": 18,
-  "losses": 14,
+  "features": 16,
+  "depth": 2,
+  "trees": 36,
+  "seed": 20261216,
+  "trainBest": 2,
+  "single": [
+    77.4535,
+    78.9316,
+    77.781
+  ],
+  "ai": 78.9039,
+  "best3": 79.1708,
+  "top1": 186,
+  "wins": 0,
+  "losses": 1,
   "choices": [
-    143,
-    40,
-    17
+    0,
+    193,
+    7
+  ],
+  "crossValidation": [
+    {
+      "features": 16,
+      "depth": 2,
+      "trees": 36,
+      "meanUtil": 78.580178
+    },
+    {
+      "features": 16,
+      "depth": 3,
+      "trees": 68,
+      "meanUtil": 78.563977
+    },
+    {
+      "features": 16,
+      "depth": 4,
+      "trees": 100,
+      "meanUtil": 78.477058
+    },
+    {
+      "features": 22,
+      "depth": 2,
+      "trees": 36,
+      "meanUtil": 78.560147
+    },
+    {
+      "features": 22,
+      "depth": 3,
+      "trees": 68,
+      "meanUtil": 78.529769
+    },
+    {
+      "features": 22,
+      "depth": 4,
+      "trees": 100,
+      "meanUtil": 78.468681
+    }
   ]
 }
