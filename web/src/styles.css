@@ -17,7 +17,6 @@
   --burn: #ae4805;
   --sky: #039ae0;
   --accent: #156ca8;
-  --peach: #ffdac2;
   --safe: #087957;
   --danger: #af3333;
   --paper: #f5f8fb;
@@ -483,7 +482,6 @@ nav hr {
   padding-top: 12px;
   border-top: 1px solid var(--stroke);
 }
-.stat > div:first-child,
 .pieces button span {
   display: grid;
   gap: 3px;
@@ -584,7 +582,6 @@ header {
 .config,
 .control-row,
 .fields,
-.stats,
 .duo,
 .library {
   display: grid;
@@ -707,84 +704,105 @@ select:not(:disabled):hover {
     transform: rotate(360deg);
   }
 }
+/* Shared strip from ShipCODE SENTINAL's Overview. */
 .stats {
+  --divider: #e4e6e9;
+  --hover: #fafbfc;
+  background: #f1f2f4;
+  border-radius: 25px;
+  padding: 6px;
+  box-shadow:
+    inset 0 1px 3px #1018280a,
+    0 8px 28px #10182806;
+  font-family: Arial, Helvetica, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.stats dl {
+  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  overflow: hidden;
+  margin: 0;
+  border-radius: 19px;
+  border: 1px solid white;
+  background: linear-gradient(white, #fdfdfe);
+  box-shadow: 0 7px 20px #10182811;
+  color: #252932;
 }
 .stat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 16px 18px;
-  transition: transform 0.3s var(--ease);
+  position: relative;
+  padding: 19px 20px;
+  transition: background-color 150ms var(--ease);
 }
 .stat:hover {
-  transform: translateY(-2px);
+  background: var(--hover);
 }
-.stat label {
+.stat:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 20px 0 20px auto;
+  width: 1px;
+  background: linear-gradient(transparent, var(--divider), transparent);
+}
+.stat dt {
+  color: #5f6368;
+  font-size: 14px;
+  line-height: 20px;
+}
+.stat dd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.stat dd span {
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: normal;
+  color: #64707c;
+}
+.stat:nth-child(1) dd span {
+  color: var(--burn);
+}
+.stat:nth-child(2) dd span {
+  color: var(--safe);
+}
+.stat:nth-child(3) dd span {
+  color: #996400;
+}
+[data-theme="dark"] .stats {
+  --divider: #ffffff35;
+  --hover: #ff862e0a;
+  background: #232220;
+  box-shadow:
+    inset 0 1px 2px #ffffff0b,
+    0 8px 28px #0002;
+}
+[data-theme="dark"] .stats dl {
+  color: var(--ink);
+  background: linear-gradient(#1b1a19, #151515);
+  border-color: #ffffff0d;
+  box-shadow: 0 7px 20px #0004;
+}
+[data-theme="dark"] .stat dt {
   color: var(--sub);
 }
-.stat strong {
-  font-size: clamp(24px, 2.05vw, 34px);
-  letter-spacing: -1.1px;
-  white-space: nowrap;
+[data-theme="dark"] .stat:nth-child(3) dd span {
+  color: #efb764;
 }
-.stat small {
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.45px;
-}
-.stat:first-child small {
-  font-size: 22px;
-  font-weight: 700;
+[data-theme="dark"] .stat:last-child dd span {
+  color: var(--muted);
 }
 .note {
   font-size: 12px;
   color: var(--sub);
 }
-.stat .ring {
-  width: 58px;
-  height: 58px;
-  stroke: var(--orange);
-  fill: none;
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.ring circle:first-child {
-  stroke: #ffc38255;
-}
-.ring circle:nth-child(2) {
-  transform: rotate(-90deg);
-  transform-origin: center;
-  transition: stroke-dasharray 0.6s var(--ease);
-}
-.ring path {
-  stroke-width: 2.3;
-}
-.badge {
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
-  display: grid;
-  place-items: center;
-  box-shadow: inset 0 1px 2px var(--edge);
-  flex-shrink: 0;
-}
-.badge svg {
-  width: 23px;
-  height: 23px;
-}
 .sky {
   background: #399fec1a;
   color: var(--accent);
-}
-.peach {
-  background: #f77a0b17;
-  color: var(--burn);
 }
 .mint,
 .success {
@@ -1392,12 +1410,6 @@ th {
   main {
     padding-inline: 38px;
   }
-  .stat {
-    padding: 22px 24px;
-  }
-  .stat strong {
-    font-size: 34px;
-  }
   .panel {
     padding: 24px 27px;
   }
@@ -1423,24 +1435,6 @@ th {
   .collapse {
     right: 6px;
   }
-  .stat {
-    padding: 15px 14px;
-  }
-  .stat .ring {
-    width: 48px;
-    height: 48px;
-  }
-  .badge {
-    width: 40px;
-    height: 40px;
-    border-radius: 14px;
-  }
-  .stat label {
-    font-size: 12px;
-  }
-  .stats {
-    gap: 11px;
-  }
   .panel {
     padding: 18px;
   }
@@ -1462,30 +1456,6 @@ th {
 @media (max-width: 1140px) {
   .duo {
     grid-template-columns: 1fr;
-  }
-  .stat .badge {
-    width: 33px;
-    height: 33px;
-  }
-  .stat .badge svg {
-    width: 18px;
-    height: 18px;
-  }
-  .stat .ring {
-    width: 40px;
-    height: 40px;
-  }
-  .stat strong {
-    font-size: 22px;
-  }
-  .stat small {
-    font-size: 13px;
-  }
-  .stat:first-child small {
-    font-size: 18px;
-  }
-  .stat {
-    padding-inline: 12px;
   }
   .control-row {
     grid-template-columns: minmax(120px, 1.25fr) minmax(122px, 1fr) 92px 95px;
@@ -1544,29 +1514,11 @@ th {
   .compact .switch-theme {
     justify-content: flex-start;
   }
-  .stat .ring {
-    width: 47px;
-    height: 47px;
-  }
-  .stat .badge {
-    width: 40px;
-    height: 40px;
-  }
   header h1 {
     font-size: 24px;
   }
 }
 @media (max-width: 805px) {
-  .stat .badge,
-  .stat .ring {
-    display: none;
-  }
-  .stat strong {
-    font-size: 23px;
-  }
-  .stat {
-    padding: 13px;
-  }
   .library {
     grid-template-columns: 1fr;
   }
@@ -1604,6 +1556,15 @@ th {
   }
 }
 @media (max-width: 690px) {
+  .stats dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat:nth-child(2)::after {
+    display: none;
+  }
+  .stat {
+    padding-inline: 16px;
+  }
   .shell {
     --gap: 12px;
   }
@@ -1676,28 +1637,6 @@ th {
   }
   .config .run {
     height: 36px;
-  }
-  .stats {
-    grid-template-columns: 1fr 1fr;
-    gap: 9px;
-  }
-  .stat {
-    padding: 12px 13px;
-  }
-  .stat label {
-    font-size: 11px;
-  }
-  .stat strong {
-    font-size: 22px;
-  }
-  .stat .badge,
-  .stat .ring {
-    display: grid;
-    width: 33px;
-    height: 33px;
-  }
-  .stat > div:first-child {
-    gap: 2px;
   }
   .panel {
     padding: 15px 13px;
@@ -1861,20 +1800,16 @@ th {
     flex-wrap: wrap;
   }
 }
-@media (max-width: 405px) {
-  .stat .badge {
-    display: none;
-  }
-  .stat strong {
-    font-size: 21px;
-  }
-  .stat .ring {
-    width: 28px;
-    height: 28px;
-  }
+@media (max-width: 360px) {
   .stat {
-    padding: 10px;
+    padding: 15px 12px;
   }
+  .stat dd {
+    font-size: 26px;
+    gap: 6px;
+  }
+}
+@media (max-width: 405px) {
   .mainboard .dim {
     display: none;
   }

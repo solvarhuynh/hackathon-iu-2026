@@ -56,6 +56,28 @@ def exercise(url, tmp):
 
         settle()
 
+        def check_metrics():
+            strip = p.get_by_role("region", name="Chỉ số giác sơ đồ")
+            expect(strip.locator("dt")).to_have_text(
+                ["Tận dụng vải", "Bộ hoàn chỉnh", "Diện tích thừa", "Thời gian chạy"]
+            )
+            expect(strip.locator("dd span")).to_have_text(["%", "bộ", "m²", "giây"])
+            expect(strip.locator("svg, .badge, .glass")).to_have_count(0)
+            grid = strip.locator("dl")
+            columns = 2 if p.viewport_size["width"] <= 690 else 4
+            assert grid.evaluate(
+                """(el, count) => [...el.children].every((node, i, cells) =>
+                    i % count === 0 || Math.abs(node.getBoundingClientRect().left -
+                    cells[i - 1].getBoundingClientRect().right) < 1
+                ) && new Set([...el.children].map(node => node.offsetLeft)).size === count""",
+                columns,
+            )
+            assert grid.evaluate(
+                """el => [...el.querySelectorAll('dt, dd')].every(
+                    node => node.scrollWidth <= node.clientWidth + 1
+                )"""
+            )
+
         def check_shell():
             expect(p.locator(".brand")).to_have_count(1)
             expect(p.locator("header h1")).to_be_visible()
@@ -74,6 +96,7 @@ def exercise(url, tmp):
                 assert removed not in text
 
         check_shell()
+        check_metrics()
         shot("desktop")
         p.locator(".switch-theme").click()
         p.reload()
@@ -86,10 +109,12 @@ def exercise(url, tmp):
             )
             == "#ff862e"
         )
+        check_metrics()
         shot("dark-home")
         p.set_viewport_size({"width": 390, "height": 844})
         p.wait_for_timeout(500)
         check_width()
+        check_metrics()
         shot("dark-mobile")
         p.set_viewport_size({"width": 1440, "height": 980})
         p.locator(".switch-theme").click()
@@ -101,7 +126,6 @@ def exercise(url, tmp):
             expect(p.locator(".bar-row").nth(5)).to_be_visible()
             p.locator(".brand").click()
             settle()
-        assert p.locator(".stat").count() == 4
         assert p.locator(".cut").count() > 0
         original = p.locator(".cut").count()
         btn("Thu gọn").click()
@@ -174,6 +198,7 @@ def exercise(url, tmp):
         nav("So sánh").click()
         p.locator(".bar-row").first.click()
         expect(nav("Bàn giác sơ đồ")).to_have_attribute("aria-current", "page")
+        check_metrics()
         p.get_by_label("Chế độ tối ưu").select_option("quick")
         p.locator('[data-cut="0"] polygon').click()
         btn("Khóa mảnh").click()
@@ -241,6 +266,7 @@ def exercise(url, tmp):
             p.wait_for_timeout(600)
             check_width()
             check_shell()
+            check_metrics()
             if width in [390, 1024]:
                 shot("width" + str(width))
         for target in [

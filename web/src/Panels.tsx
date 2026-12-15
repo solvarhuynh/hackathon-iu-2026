@@ -16,7 +16,6 @@ import {
   FileCheck2,
   Clock3,
   Layers3,
-  Scissors,
   ArrowRight,
   Maximize2,
   ArrowUp,
@@ -44,73 +43,51 @@ import {
 import { Board, Shape } from "./Board";
 
 export function Metrics({ job, view }: { job: Job; view: Variant }) {
-  const pcUsed = view.util * 100;
+  const metrics = [
+    {
+      label: "Tận dụng vải",
+      value: fmt(view.util * 100, 2),
+      unit: "%",
+      title:
+        fmt((view.util * job.data.L * job.data.W) / 1e6, 3) + " m² đã dùng",
+    },
+    {
+      label: "Bộ hoàn chỉnh",
+      value: fmt(view.n),
+      unit: "bộ",
+      title: fmt(view.n * job.m) + " mảnh rập",
+    },
+    {
+      label: "Diện tích thừa",
+      value: fmt(view.WA / 1e6, 3),
+      unit: "m²",
+      title: pc(1 - view.util) + " diện tích vải",
+    },
+    {
+      label: "Thời gian chạy",
+      value: fmt(job.elapsed, 2),
+      unit: "giây",
+      title: job.results.length + " phương án",
+    },
+  ];
+
   return (
-    <div className="stats">
-      <article
-        className="glass stat"
-        title={
-          fmt((view.util * job.data.L * job.data.W) / 1e6, 3) + " m² đã dùng"
-        }
-      >
-        <div>
-          <label>Tận dụng vải</label>
-          <strong>
-            {fmt(pcUsed, 2)}
-            <small>%</small>
-          </strong>
-        </div>
-        <svg className="ring" viewBox="0 0 46 46">
-          <circle cx="23" cy="23" r="18" pathLength="100" />
-          <circle
-            cx="23"
-            cy="23"
-            r="18"
-            pathLength="100"
-            style={{ strokeDasharray: pcUsed + " 100" }}
-          />
-          <path d="m17 23 4 4 8-9" />
-        </svg>
-      </article>
-      <article className="glass stat" title={fmt(view.n * job.m) + " mảnh rập"}>
-        <div>
-          <label>Bộ hoàn chỉnh</label>
-          <strong>
-            {fmt(view.n)} <small>bộ</small>
-          </strong>
-        </div>
-        <div className="badge sky">
-          <Layers3 />
-        </div>
-      </article>
-      <article
-        className="glass stat"
-        title={pc(1 - view.util) + " diện tích vải"}
-      >
-        <div>
-          <label>Diện tích thừa</label>
-          <strong>
-            {fmt(view.WA / 1e6, 3)} <small>m²</small>
-          </strong>
-        </div>
-        <div className="badge peach">
-          <Scissors />
-        </div>
-      </article>
-      <article className="glass stat" title={job.results.length + " phương án"}>
-        <div>
-          <label>Thời gian chạy</label>
-          <strong>
-            {fmt(job.elapsed, 2)} <small>giây</small>
-          </strong>
-        </div>
-        <div className="badge mint">
-          <Clock3 />
-        </div>
-      </article>
-    </div>
+    <section className="stats" aria-label="Chỉ số giác sơ đồ">
+      <dl>
+        {metrics.map(({ label, value, unit, title }) => (
+          <div className="stat" key={label} title={title}>
+            <dt>{label}</dt>
+            <dd>
+              {value}
+              <span>{unit}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
+
 export function Compare({
   job,
   index,
