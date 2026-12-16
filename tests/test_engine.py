@@ -292,6 +292,24 @@ def test_benchmark_pairing():
         comparison([{**after[0], "area": 2}], before)
 
 
+def test_average_target_uses_area_and_caps_each_case():
+    from engine.evaluate import target_90
+
+    rows = [dict(area="1500000", n=4, upper=6), dict(area="900000", n=8, upper=10)]
+    report = target_90(rows)
+    assert report["additionalAreaM2"] == 3
+    assert report["minExtraSets"] == 2 and report["minImprovedCases"] == 1
+    assert report["meanUtilOneMore"] == pytest.approx(100 * 15.6 / 18)
+    assert report["meanUtilTwoMore"] == 100
+    rows[0]["upper"] = 4
+    assert target_90(rows)["minExtraSets"] is None
+    assert target_90(rows)["minImprovedCases"] is None
+    rows[0].update(n=6, upper=6)
+    assert target_90(rows)["minExtraSets"] == target_90(rows)["minImprovedCases"] == 0
+    with pytest.raises(ValueError):
+        target_90([dict(area="200000", n=4, upper=3)])
+
+
 def test_pinned():
     p = Problem({"L": 450, "W": 400, "pieces": [rect, disc]})
     original = solve(p, 3, "quick")

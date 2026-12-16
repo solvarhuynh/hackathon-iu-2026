@@ -6,6 +6,7 @@ import json
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from functools import partial
 
 from .core import MODES, solve, trial
@@ -205,6 +206,46 @@ def comparison(current, previous):
     )
 
 
+def target_90(rows):
+    """Optimistic lower bounds for a 90% mean on the fixed 9 m² sheets."""
+    used = Decimal(0)
+    headroom = []
+    for r in rows:
+        area = Decimal(str(r["area"]))
+        n, upper = int(r["n"]), int(r["upper"])
+        if not 0 <= n <= upper or area <= 0:
+            raise ValueError("Invalid benchmark bounds")
+        used += n * area
+        if n < upper:
+            headroom.append((area, upper - n))
+    deficit = max(Decimal(0), len(rows) * 8_100_000 - used)
+
+    # Each extra kit saves its area. Treating every theoretical slot as
+    # attainable can only underestimate the number of improvements needed.
+    def minimum(gains):
+        remaining = deficit
+        count = 0
+        for gain, limit in sorted(gains, reverse=True):
+            if remaining <= gain * limit:
+                whole, rest = divmod(remaining, gain)
+                return count + int(whole) + int(rest > 0)
+            remaining -= gain * limit
+            count += limit
+        return None if remaining else count
+
+    def scenario(k):
+        extra = sum(area * min(k, limit) for area, limit in headroom)
+        return float((used + extra) / (len(rows) * 90_000))
+
+    return dict(
+        additionalAreaM2=float(deficit / 1_000_000),
+        minExtraSets=minimum(headroom),
+        minImprovedCases=minimum((area * limit, 1) for area, limit in headroom),
+        meanUtilOneMore=scenario(1),
+        meanUtilTwoMore=scenario(2),
+    )
+
+
 def report_only(d):
     def read(name):
         with (d / name).open() as f:
@@ -218,6 +259,7 @@ def report_only(d):
         raise ValueError("Benchmark inputs changed")
     report = summary(rows)
     report["comparison"] = comparison(rows, baseline)
+    report["target90"] = target_90(rows)
     # On this fixed-sheet benchmark the score of a complete set is its area.
     report["meanUpperUtil"] = 100 * statistics.mean(
         int(r["upper"]) * float(r["area"]) / 9000000 for r in rows

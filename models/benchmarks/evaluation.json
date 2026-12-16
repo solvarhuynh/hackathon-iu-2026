@@ -23,6 +23,13 @@
     "equal": 163,
     "regressed": 0
   },
+  "target90": {
+    "additionalAreaM2": 154.421117115569,
+    "minExtraSets": 271,
+    "minImprovedCases": 102,
+    "meanUtilOneMore": 86.62119263164381,
+    "meanUtilTwoMore": 91.2829357744373
+  },
   "meanUpperUtil": 95.91922099385086,
   "atLeast90": 1,
   "below90ByBound": 1,

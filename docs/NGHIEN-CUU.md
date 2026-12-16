@@ -39,7 +39,22 @@ Mẫu `set_000846` minh họa một giới hạn của cách xếp từng mảnh
 
 Với mẫu có diện tích một bộ A, cần ít nhất ⌈0,9 × L × W / A⌉ bộ để riêng mẫu đó đạt 90%. Ví dụ, `set_000846` cần 37 bộ. Riêng `set_000493` có cận trên 7 bộ, tương ứng tối đa 88,42%. Mốc trung bình 90% trên cả tập vẫn có thể xét độc lập với yêu cầu từng mẫu đạt 90%.
 
-Trên [bảng đối chứng 80,71%](../models/benchmarks/before-compaction.csv), thay số bộ n bằng min(n + k, cận trên) và giữ nguyên diện tích từng bộ sẽ cho 85,91% với k = 1 và 90,61% với k = 2. Đây là hai phép tính giả định. Chúng chưa chứng minh có cách đặt tương ứng. Cận trên trung bình 95,92% cũng chưa xét hết các khoảng trống do hình dạng rập.
+Trên 200 tấm có tổng diện tích 1.800 m², mốc 90% cho phép thừa tối đa 180 m². Bản hiện tại thừa 334,421 m² nên cần xếp thêm **154,421 m²** rập đủ bộ. Nếu mỗi mẫu tăng tối đa k bộ mà vẫn tuân theo cận trên, ta có hai kịch bản sau.
+
+| Điểm xuất phát | Thêm tối đa 1 bộ mỗi mẫu | Thêm tối đa 2 bộ mỗi mẫu |
+|---|---:|---:|
+| [Bản trước, 80,71%](../models/benchmarks/before-compaction.csv) | 85,91% | 90,61% |
+| [Bản hiện tại, 81,42%](../models/benchmarks/evaluation.csv) | 86,62% | 91,28% |
+
+Mỗi ô tính theo min(n + k, cận trên) cho từng tấm. Để tìm số bộ tối thiểu còn thiếu, giả sử có thể dùng hết số chỗ từ n đến cận trên. Xếp các chỗ này theo diện tích một bộ từ lớn đến nhỏ. Ngay cả 270 bộ lớn nhất cũng chỉ thêm 154,140 m². Phải có **ít nhất 271 bộ mới** để đủ diện tích. Nếu xếp hạng theo tổng diện tích tối đa có thể thêm trên mỗi tấm, cần cải thiện **ít nhất 102 mẫu**. Hai cận này được tính riêng. Chưa có sơ đồ chứng minh có thể đồng thời đạt cả hai. Cận trên trung bình 95,92% cũng chưa xét hết các khoảng trống do hình dạng rập.
+
+Chạy `npm run evaluate -- --report-only` để tính lại trường `target90` trong [báo cáo](../models/benchmarks/evaluation.json). Số liệu giả định chỉ dùng để phân tích. Bộ giải không đọc kết quả của 200 mẫu để chọn cách xếp.
+
+### Thử nghiệm sau khi nén
+
+Trên 48 mẫu chỉnh tham số, nhóm thử cho mảnh lấp một khe có một phần thông ra ngoài vùng đã xếp. Với dải 1,6 mm, tối đa 60 lượt xây dựng và 6 giây, 19 mẫu có phương án tạm đủ bộ để thử nén, nhưng không mẫu nào thêm được bộ hợp lệ so với bản 81,42%. Trên 19 mẫu đó, hai thử nghiệm riêng gồm tăng số bước L-BFGS và giới hạn mức dịch chuyển, xoay trong mỗi lần cập nhật cũng không xếp thêm được bộ nào trong 8 giây mỗi mẫu. Vì vậy bản hiện tại giữ cách chọn khe ban đầu.
+
+Hướng thử tiếp theo là tìm cụm mảnh còn vi phạm khoảng cách sau khi nén, giữ cố định phần ở xa, rồi tháo và xếp lại cụm đó theo thứ tự khác. Cách này cho phép hai mảnh đổi vị trí khi các bước dịch chuyển nhỏ đã bị chặn.
 
 ## Từ rập đến vị trí đặt
 
