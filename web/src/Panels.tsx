@@ -360,6 +360,9 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
   const ev = info.evaluation;
   // Earlier jobs index gains by modes 1, 2 and 3.
   const modes = job?.choice.modes ?? [1, 2, 3];
+  const target = job
+    ? Math.ceil((0.9 * job.data.L * job.data.W) / job.area)
+    : 0;
   return (
     <div className="flow">
       <div className="duo">
@@ -407,6 +410,12 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
               <div className="kv">
                 <span>Tính thêm khe cắt</span>
                 <b>{fmt(job.bound)} bộ</b>
+              </div>
+              <div className="kv">
+                <span>Để đạt 90%</span>
+                <b>
+                  {target > job.bound ? "Vượt cận trên" : fmt(target) + " bộ"}
+                </b>
               </div>
               <div className="kv">
                 <span>

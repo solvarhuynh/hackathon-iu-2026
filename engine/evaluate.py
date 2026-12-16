@@ -211,13 +211,21 @@ def report_only(d):
             return list(csv.DictReader(f))
 
     rows = read("evaluation.csv")
-    baseline = read("previous.csv")
+    baseline = read("before-compaction.csv")
     if len(rows) != len(baseline) or {r["file"] for r in rows} != {
         r["file"] for r in baseline
     }:
         raise ValueError("Benchmark inputs changed")
     report = summary(rows)
     report["comparison"] = comparison(rows, baseline)
+    # On this fixed-sheet benchmark the score of a complete set is its area.
+    report["meanUpperUtil"] = 100 * statistics.mean(
+        int(r["upper"]) * float(r["area"]) / 9000000 for r in rows
+    )
+    report["atLeast90"] = sum(float(r["util"]) >= 0.90 for r in rows)
+    report["below90ByBound"] = sum(
+        int(r["upper"]) * float(r["area"]) < 8100000 for r in rows
+    )
     report["labelMismatch"] = sum(r["matches_labels"] != "True" for r in rows)
     report["reachedBound"] = sum(int(r["n"]) == int(r["upper"]) for r in rows)
     # The first 48 baseline cases were used to tune the search parameters.

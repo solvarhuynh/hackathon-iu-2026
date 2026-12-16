@@ -72,7 +72,9 @@ if (action === "--test" || action === "--ui-test") setup.push("--group", "qa");
 if (!existsSync(py) || action !== "--solve") run("uv", setup);
 if (
   !existsSync(exe) ||
-  statSync(exe).mtimeMs < statSync("engine/nest.cpp").mtimeMs
+  ["engine/nest.cpp", "engine/compact.hpp"].some(
+    (source) => statSync(exe).mtimeMs < statSync(source).mtimeMs,
+  )
 ) {
   const tmp = exe + "-" + process.pid;
   run("c++", [

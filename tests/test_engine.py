@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from engine import api
 from engine.core import lattice, rectangle_grid, solve, trial
-from engine.geometry import ROOT, TRAIN, Problem, check, placed
+from engine.geometry import ROOT, TRAIN, Problem, check, fit, placed
 from engine.predict import recommend
 
 rect = {"id": "R1", "quantity": 2, "vertices": [[0, 0], [60, 0], [60, 80], [0, 80]]}
@@ -176,7 +176,7 @@ def test_offset_bound():
         assert result["valid"] and result["n"] <= mixed.bound(g)
 
 
-@pytest.mark.parametrize("mode", [*range(8), *range(11, 20)])
+@pytest.mark.parametrize("mode", [*range(8), *range(11, 21)])
 def test_all_modes(mode):
     p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
     plan, meta = trial(p, mode, seconds=5, gap=1.5, rounds=2)
@@ -199,6 +199,40 @@ def test_refinement_respects_incumbent_and_pins(mode):
         assert restart[:2] == pins and check(p, restart, 1.5)["valid"]
         assert len(restart) >= p.m * goal
     assert len(restart or []) == (len(plan) if len(plan) > len(original) else 0)
+
+
+@pytest.mark.parametrize(
+    "step,length,lock",
+    [(1.6, 98, False), (1.25, 98, False), (1.6, 101, True), (1.25, 100, True)],
+)
+def test_continuous_compaction(step, length, lock):
+    # A triangle and a disc per kit. Fitting all six with one starting
+    # order requires rotations off the initial bounding-box axes.
+    triangle = {"id": "t", "quantity": 1, "vertices": [[0, 0], [35, 2], [8, 48]]}
+    circle = {"id": "c", "quantity": 1, "radius": 8}
+    p = Problem({"L": length, "W": 88, "pieces": [triangle, circle]})
+    pins = [{"piece_id": "c", "set_id": 1, "center": [8, 8]}] if lock else []
+    plan, meta = trial(p, 20, step=step, pins=pins, rounds=1, target=6, seconds=2)
+    assert plan and plan[: len(pins)] == pins and not meta["aborted"]
+    result = check(p, json.loads(json.dumps(plan)))
+    assert result["valid"] and result["n"] == 6 and result["minGap"] >= 1
+    assert meta["used"] <= length
+    assert any(
+        abs(math.sin(2 * (fit(p, z)[1] - p.angles[0]))) > 1e-5
+        for z in plan
+        if z["piece_id"] == "t"
+    )
+
+
+def test_compaction_rejects_overflow_and_obeys_deadline():
+    # Two 60x80 rectangles would fit end-to-end only on the extended sheet.
+    # Their total area fits the original sheet, so the area cap alone cannot reject them.
+    p = Problem({"L": 119, "W": 90, "pieces": [rect]})
+    assert p.bound(1) >= 1
+    plan, meta = trial(p, 20, step=1.6, rounds=6, target=1)
+    assert not plan and not meta["aborted"]
+    plan, meta = trial(p, 20, step=1.6, rounds=100000, target=1, seconds=0.02)
+    assert not plan and meta["aborted"]
 
 
 def test_model_split():
@@ -390,8 +424,6 @@ def test_stop(client):
 
 @pytest.mark.parametrize("key", ["000000", "000422", "000846", "000589"])
 def test_viewer(key):
-    from engine.geometry import fit
-
     p = Problem(json.loads((TRAIN / f"set_{key}.json").read_text()))
     solution = solve(p, 10, "viewer")
     assert 0 < len(solution) <= 400

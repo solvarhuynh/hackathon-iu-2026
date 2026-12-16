@@ -48,16 +48,19 @@ Nhóm dùng 1.000 tệp huấn luyện công khai [6]. Qua kiểm đếm có 11.
 |---|---:|---:|---:|
 | Hộp bao | 2.802 | 60,20% | 716,465 m² |
 | [Bản đầu](../models/benchmarks/baseline.csv) | 3.377 | 73,08% | 484,592 m² |
-| [Bản trước](../models/benchmarks/previous.csv) | 3.662 | 79,06% | 377,006 m² |
+| [Trước khi căn dải](../models/benchmarks/previous.csv) | 3.662 | 79,06% | 377,006 m² |
 | Lượt đầu do XGBoost chọn | 3.648 | 78,90% | 379,729 m² |
 | Tốt nhất trong ba cách khởi tạo mới | 3.662 | 79,17% | 374,925 m² |
-| **Cân bằng, bản hiện tại** | **3.732** | **80,71%** | **347,298 m²** |
+| [Trước khi nén](../models/benchmarks/before-compaction.csv) | 3.732 | 80,71% | 347,298 m² |
+| **Cân bằng, bản hiện tại** | **3.769** | **81,42%** | **334,421 m²** |
 
-So với bản trước, hệ thống xếp thêm **70 bộ**, giảm **29,708 m²** vải thừa (7,88%). Có 68 mẫu tăng số bộ, 132 mẫu giữ nguyên, không có mẫu giảm. Hai dòng cùng 3.662 bộ có tổng WA khác nhau vì mỗi mã hàng có diện tích một bộ khác nhau.
+So với bản 80,71%, hệ thống xếp thêm **37 bộ**, giảm **12,877 m²** vải thừa (3,71%). Có 37 mẫu tăng số bộ, 163 mẫu giữ nguyên, không có mẫu giảm. Tổng WA phụ thuộc vào diện tích từng bộ nên hai phương án bằng tổng số bộ có thể khác WA.
 
-**Phạm vi đo.** Nhóm dùng 48 mẫu đầu để thử tham số tìm kiếm. Trên 152 mẫu còn lại, số bộ tăng 49, tỷ lệ tận dụng tăng từ 79,07% lên 80,56%, tổng WA giảm 7,09%. Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn và chưa mẫu nào đạt cận trên lý thuyết.
+**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Chưa có sơ đồ nào đạt cận trên của chính mẫu đó.
 
-**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 86.408 mảnh, khe nhỏ nhất 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình giảm từ 4,91 xuống 2,73 giây, lâu nhất 5,83 giây ở bản mới. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi tác vụ dùng một luồng C++ trên CPU. Tải máy có thể làm thay đổi thời gian và số bộ tìm được. [Kết quả từng mẫu](../models/benchmarks/evaluation.csv) · [Tổng hợp](../models/benchmarks/evaluation.json).
+**Phạm vi đo.** Nhóm dùng 48 mẫu đầu để thử tham số. Trên 152 mẫu còn lại, số bộ tăng 27, tỷ lệ tận dụng tăng từ 80,56% lên 81,25%, tổng WA giảm 3,57%. Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
+
+**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.212 mảnh, khe nhỏ nhất 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình tăng từ 2,73 lên 4,84 giây, lâu nhất 11,52 giây ở bản mới. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi tác vụ dùng một luồng C++ trên CPU. Tải máy có thể làm thay đổi thời gian và số bộ tìm được. [Kết quả từng mẫu](../models/benchmarks/evaluation.csv) · [Tổng hợp](../models/benchmarks/evaluation.json).
 
 **Đóng góp của AI.** XGBoost xếp thứ tự thử giữa cân bằng biên, căn dải theo biên cong và ưu tiên chiều dài. Chọn cấu hình bằng kiểm định chéo 5 phần trên 800 mẫu huấn luyện. Lượt đầu theo mô hình đạt 78,9039%, thấp hơn 0,0277 điểm phần trăm so với dùng cố định cách căn dải theo biên cong. Mô hình chọn đúng hoặc đồng hạng tốt nhất 186/200 lần. Phần cải thiện chủ yếu đến từ cách đặt mảnh và tìm thêm bộ. [Đối chứng 16 đặc trưng](../models/benchmarks/first-pass.json) · [Sáu cấu hình và mô hình đã chọn](../models/benchmarks/metrics.json).
 
@@ -75,6 +78,7 @@ So với bản trước, hệ thống xếp thêm **70 bộ**, giảm **29,708 m
 6. [Fabric Cutting Layout Training Dataset](https://github.com/miqua2308/ITHackathon). 1.000 tệp đầu vào do ban tổ chức dẫn trong đề thi.
 7. Burke và cộng sự (2010). [Irregular Packing Using the Line and Arc No-Fit Polygon](https://doi.org/10.1287/opre.1090.0770). Operations Research.
 8. A. Treibergs. [Mixed Area and the Isoperimetric Inequality](https://www.math.utah.edu/~treiberg/MixedAreaSlides.pdf#page=20). University of Utah.
+9. Dong C. Liu và Jorge Nocedal (1989). [On the Limited Memory BFGS Method for Large Scale Optimization](https://doi.org/10.1007/BF01589116). Mathematical Programming.
 
 ## B5. Kế hoạch và phương pháp nghiên cứu
 
@@ -90,7 +94,7 @@ Mục tiêu là phát hiện ngay lỗi có thể làm mất điểm một mẫu
 
 **Nội dung 2. Xây dựng thuật toán xếp và cải thiện cục bộ**
 
-Mục tiêu là xếp thêm bộ trong giới hạn thời gian. Chia theo dải ngang và tính biên trái, phải của hình trên cả dải. Với từng độ lệch dọc, tìm độ dịch ngang an toàn cho hai rập quay ngược đầu bằng hiệu biên trên các dải chung. Tính phần đệm bằng cung tròn quanh đỉnh và đoạn song song với cạnh [7]. Khi dịch sang phải, chỉ quét lại các hàng đã duyệt nếu vượt giới hạn của khoảng trống đã tìm. Ưu tiên bám mép vải và căn thẳng rập cùng loại. Dùng chu vi bao lồi và công thức Steiner [8] để tính cận trên có xét khe. Xem [lập luận và kết quả thử từng cách](NGHIEN-CUU.md). Ưu tiên duy trì biên liên tục giữa các dải lân cận. Với những lần thử chưa đủ bộ, dùng diện tích đã đặt để chọn thứ tự cần cải thiện. Thử tháo một vùng rồi xếp thêm trọn một bộ. Lưu phương án hợp lệ có số bộ cao nhất. Phương pháp lấy mẫu góc và độ rộng dải có thể bỏ sót nghiệm tối ưu toàn cục.
+Mục tiêu là xếp thêm bộ trong giới hạn thời gian. Chia theo dải ngang và tính biên trái, phải của hình trên cả dải. Với từng độ lệch dọc, tìm độ dịch ngang an toàn cho hai rập quay ngược đầu bằng hiệu biên trên các dải chung. Tính phần đệm bằng cung tròn quanh đỉnh và đoạn song song với cạnh [7]. Khi dịch sang phải, chỉ quét lại các hàng đã duyệt nếu vượt giới hạn của khoảng trống đã tìm. Ưu tiên bám mép vải và căn thẳng rập cùng loại. Dùng chu vi bao lồi và công thức Steiner [8] để tính cận trên có xét khe. Xem [lập luận và kết quả thử từng cách](NGHIEN-CUU.md). Ưu tiên duy trì biên liên tục giữa các dải lân cận. Với những lần thử chưa đủ bộ, dùng diện tích đã đặt để chọn thứ tự cần cải thiện. Thử tháo một vùng rồi xếp thêm trọn một bộ. Với phương án chỉ dài hơn tấm thật tối đa 4,5%, dùng L-BFGS [9] để giảm đồng thời phần thiếu khe và phần vượt mép. Cho các mảnh tự do dịch chuyển và xoay, giữ nguyên mảnh khóa. Kiểm tra lại mọi tọa độ trên tấm gốc. Lưu phương án hợp lệ có số bộ cao nhất. Phương pháp lấy mẫu góc và độ rộng dải có thể bỏ sót nghiệm tối ưu toàn cục.
 
 **Nội dung 3. Chọn chiến lược và đo đóng góp của từng bước**
 

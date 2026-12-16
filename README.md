@@ -26,14 +26,14 @@ Lần đầu mở với thư viện, hệ thống tính mẫu đầu tiên trong
 2. Trên lần chạy tham chiếu, số bộ tăng từ 25 lên 30. Nhập 280 bộ và giá giả định 85.000 đ/m² ở **Hiệu quả sản xuất**. Số tấm mua nguyên giảm từ 12 xuống 10, tương đương 18 m² và 1.530.000 đ. Đổi thành 100 bộ, cả hai phương án cần 4 tấm. Đây là minh họa cách tính tiền khi làm tròn số tấm, chưa tính vải dư tái dùng.
 3. Bấm **Khe nhỏ nhất** để tô cặp gần nhất. Vào **Bàn giác sơ đồ**, chọn một mảnh, khóa rồi xếp lại. Có thể phóng to, kéo khung, xem từng bộ, lọc theo mã hoặc phát lại các mảnh theo thứ tự lưu trong kết quả.
 4. Bấm **Kiểm tra** để kiểm tra phương án theo tệp đầu vào hiện tại, hoặc mở một JSON kết quả khác. Xem lỗi theo chỉ số mảnh. Bấm **Xuất JSON** để lấy tọa độ đang chọn. SVG dùng xem/in và CSV dùng phân tích. Hai định dạng này không dùng chấm bài.
-5. Mở **Mô hình AI** để xem thứ tự đề xuất và kết quả đo. Thử `set_000846` để xem bước căn dải theo biên cong. Khi thu dải từ 3 mm xuống 2 mm và thử đổi thứ tự, số bộ tăng từ 33 lên 34. Với `set_000545`, thử **Chuyên sâu** để so kết quả 16 bộ với 15 bộ của chế độ Cân bằng.
+5. Dùng mẫu `set_000846`. Trong **So sánh**, xem kết quả tăng từ 33 bộ ở lượt đầu lên 34 bộ khi căn dải và 35 bộ sau khi nén. Mở **Mô hình AI** để xem cận trên và số bộ cần thiết để đạt 90% trên mẫu này.
 
 ## Chọn chế độ
 
 | Tên | CLI | Thời gian mặc định trên web | Cách dùng |
 | --- | --- | ---: | --- |
 | Nhanh | quick | 5 s | Ba cách khởi tạo, hộp bao và hai lượt tìm thêm bộ nếu còn thời gian |
-| Cân bằng | auto | 15 s | Căn dải, bám mép, lấp khe, ghép ngược đầu và xếp lại |
+| Cân bằng | auto | 15 s | Căn dải, ghép ngược đầu, lấp khe, nén và xoay đồng thời |
 | Chuyên sâu | deep | 90 s | Thử dải hẹp tới 0,8 mm, góc lệch ±1,5° và thêm lượt sửa bố trí |
 | Demo IU | viewer | 15 s | Chỉ xoay bội 90°, giữ khoảng trống quanh từng cạnh và giới hạn 400 mảnh đủ bộ để nạp vào trang minh họa |
 
@@ -62,16 +62,19 @@ Mốc đo ngày 16/12/2026 dùng 200 tệp tách khỏi 800 tệp huấn luyện
 |---|---:|---:|---:|
 | Hộp bao | 2.802 | 60,20% | 716,465 m² |
 | [Bản đầu](models/benchmarks/baseline.csv) | 3.377 | 73,08% | 484,592 m² |
-| [Bản trước](models/benchmarks/previous.csv) | 3.662 | 79,06% | 377,006 m² |
+| [Trước khi căn dải](models/benchmarks/previous.csv) | 3.662 | 79,06% | 377,006 m² |
 | Lượt đầu do XGBoost chọn | 3.648 | 78,90% | 379,729 m² |
 | Tốt nhất trong ba cách khởi tạo mới | 3.662 | 79,17% | 374,925 m² |
-| **Cân bằng, bản hiện tại** | **3.732** | **80,71%** | **347,298 m²** |
+| [Trước khi nén](models/benchmarks/before-compaction.csv) | 3.732 | 80,71% | 347,298 m² |
+| **Cân bằng, bản hiện tại** | **3.769** | **81,42%** | **334,421 m²** |
 
-So với bản trước, hệ thống xếp thêm **70 bộ**, giảm **29,708 m²** vải thừa (7,88%). Có 68 mẫu tăng số bộ, 132 mẫu giữ nguyên, không có mẫu giảm. Hai dòng cùng 3.662 bộ có tổng WA khác nhau vì mỗi mã hàng có diện tích một bộ khác nhau.
+So với bản 80,71%, hệ thống xếp thêm **37 bộ**, giảm **12,877 m²** vải thừa (3,71%). Có 37 mẫu tăng số bộ, 163 mẫu giữ nguyên, không có mẫu giảm. Tổng WA phụ thuộc vào diện tích từng bộ nên hai phương án bằng tổng số bộ có thể khác WA.
 
-**Phạm vi đo.** Nhóm dùng 48 mẫu đầu để thử tham số tìm kiếm. Trên 152 mẫu còn lại, số bộ tăng 49, tỷ lệ tận dụng tăng từ 79,07% lên 80,56%, tổng WA giảm 7,09%. Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn và chưa mẫu nào đạt cận trên lý thuyết.
+**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Chưa có sơ đồ nào đạt cận trên của chính mẫu đó.
 
-**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 86.408 mảnh, khe nhỏ nhất 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình giảm từ 4,91 xuống 2,73 giây, lâu nhất 5,83 giây ở bản mới. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi tác vụ dùng một luồng C++ trên CPU. Tải máy có thể làm thay đổi thời gian và số bộ tìm được. [Kết quả từng mẫu](models/benchmarks/evaluation.csv) · [Tổng hợp](models/benchmarks/evaluation.json).
+**Phạm vi đo.** Nhóm dùng 48 mẫu đầu để thử tham số. Trên 152 mẫu còn lại, số bộ tăng 27, tỷ lệ tận dụng tăng từ 80,56% lên 81,25%, tổng WA giảm 3,57%. Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
+
+**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.212 mảnh, khe nhỏ nhất 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình tăng từ 2,73 lên 4,84 giây, lâu nhất 11,52 giây ở bản mới. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi tác vụ dùng một luồng C++ trên CPU. Tải máy có thể làm thay đổi thời gian và số bộ tìm được. [Kết quả từng mẫu](models/benchmarks/evaluation.csv) · [Tổng hợp](models/benchmarks/evaluation.json).
 
 **Đóng góp của AI.** XGBoost xếp thứ tự thử giữa cân bằng biên, căn dải theo biên cong và ưu tiên chiều dài. Chọn cấu hình bằng kiểm định chéo 5 phần trên 800 mẫu huấn luyện. Lượt đầu theo mô hình đạt 78,9039%, thấp hơn 0,0277 điểm phần trăm so với dùng cố định cách căn dải theo biên cong. Mô hình chọn đúng hoặc đồng hạng tốt nhất 186/200 lần. Phần cải thiện chủ yếu đến từ cách đặt mảnh và tìm thêm bộ. [Đối chứng 16 đặc trưng](models/benchmarks/first-pass.json) · [Sáu cấu hình và mô hình đã chọn](models/benchmarks/metrics.json).
 
@@ -99,11 +102,13 @@ Chỉ cần XGBoost và OpenMP khi huấn luyện. Trên macOS có thể cài Op
 1. **Giữ phương án tốt nhất.** Mỗi lần thử có mục tiêu rõ ràng là xếp trọn bộ thứ n + 1. Nếu thiếu một mảnh, lượt đó chỉ dùng để chọn hướng tìm kiếm tiếp theo.
 2. **Giảm khe khó dùng.** Bộ giải tính biên phải trên mỗi dải ngang, xét cả phần đệm tròn quanh đỉnh và phần đệm song song với cạnh. Ưu tiên bám mép hoặc căn thẳng các rập cùng loại. Khi chọn vị trí mới, nó xét cả diện tích trống bị kẹt và độ chênh giữa biên mới với hai dải bên cạnh. Một mảnh đặt hơi xa hơn có thể để lại khoảng trống liền mạch vừa cho mảnh lớn tiếp theo.
 3. **Đổi thứ tự và góc.** Bắt đầu bằng bốn thứ tự theo kích thước và số lượng. Thử đổi cặp trong thứ tự tốt, thay đổi trọng số tính điểm và khởi động lại khi chững. Ở chế độ Chuyên sâu, bổ sung các góc gần hướng hình bao.
-4. **Bỏ qua vị trí chắc chắn kém.** Dùng một số dải làm cận dưới cho tọa độ ngang. Lưu vị trí đã loại trong cùng lượt xếp và tính lại khi bắt đầu lượt mới. Kết quả cuối phải qua kiểm tra trên hình gốc.
+4. **Nén và xoay đồng thời.** Dựng thử bộ tiếp theo trên một dải tạm dài hơn 5%. Chọn tối đa sáu sơ đồ ngắn nhất và dịch chuyển, xoay các mảnh tự do bằng L-BFGS. Kết quả phải nằm trong tấm gốc và giữ nguyên mọi mảnh khóa.
+5. **Bỏ qua vị trí chắc chắn kém.** Dùng một số dải làm cận dưới cho tọa độ ngang. Lưu vị trí đã loại trong cùng lượt xếp và tính lại khi bắt đầu lượt mới. Kết quả cuối phải qua kiểm tra trên hình gốc.
 
 ## Cấu trúc và giới hạn
 
 - `engine/nest.cpp` tạo biên từng dải, ghép cặp, duyệt khoảng trống và tháo một vùng để tìm chỗ cho trọn bộ kế tiếp. Góc xoay được lấy theo hình bao, cạnh dài và các góc lân cận. Đây là tìm kiếm heuristic, có thể bỏ sót góc tốt và khoảng lõm.
+- `engine/compact.hpp` tính tiếp xúc và nén liên tục, được biên dịch cùng `engine/nest.cpp`.
 - `engine/core.py` phân thời gian, xử lý mảnh khóa và giữ kết quả hợp lệ có số bộ cao nhất. Khi bằng số bộ, hệ thống ưu tiên phần nguyên khổ cuối tấm dài hơn. Theo đề, thời gian là tiêu chí xếp hạng khi tổng WA bằng nhau.
 - `engine/geometry.py` dùng Shapely và NumPy kiểm tra lại phép quay, thứ tự đỉnh, biên, số lượng theo bộ và khoảng cách. Hình tròn được tính bằng tâm và bán kính. Dung sai 0,000001 mm. Thuật toán dải thường cộng thêm 0,01 mm. Lưới đều có thể đạt đúng khe.
 - `engine/predict.py` dùng mô hình khi kích thước, loại hình, số mảnh và khe phù hợp tập huấn luyện. Với hình tròn, mảnh khóa hoặc cấu hình ngoài miền, hệ thống dùng các cách hình học. `engine/train.py` và `engine/evaluate.py` chỉ phục vụ thí nghiệm.
@@ -133,6 +138,6 @@ Với tệp chỉ gồm đa giác, sau khi xuất JSON có thể đo lại bằn
 | 000000 | 30 / 360 | 1,010000 | 24 / 288 | 0 |
 | 000422 | 13 / 481 | 1,010000 | 10 / 370 | 0 |
 | 000589 | 29 / 841 | 1,010000 | 13 / 377 | 0 |
-| 000846 | 34 / 816 | 1,010000 | 16 / 384 | 0 |
+| 000846 | 35 / 840 | 1,018954 | 16 / 384 | 0 |
 
 Cả tám sơ đồ minh họa qua kiểm tra độc lập. Bốn sơ đồ Demo IU trùng tọa độ với phiên bản đã đối chiếu trên trang IU. Dữ liệu trên trang IU được nạp sau khi trình duyệt đã ngắt mạng. Việc đối chiếu dừng ở chỉ báo vi phạm trên màn hình, không gửi bài.

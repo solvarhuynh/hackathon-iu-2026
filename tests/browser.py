@@ -187,6 +187,7 @@ def exercise(url, tmp):
         shot("checker")
         nav("Mô hình AI").click()
         expect(p.locator("main")).to_contain_text("XGBoost")
+        expect(p.locator(".kv").filter(has_text="Để đạt 90%")).to_contain_text("33 bộ")
         expect(p.get_by_text("Codex", exact=False)).not_to_be_visible()
         starts = p.locator(".benchmark .bar").evaluate_all(
             "bars => bars.map(b => b.getBoundingClientRect().left)"

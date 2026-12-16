@@ -193,6 +193,8 @@ struct Row {
     end = max(end, b);
   }
 };
+#include "compact.hpp"
+
 // A directional no-fit boundary. For a fixed strip offset, the largest
 // right-minus-left difference is the first safe displacement from the right.
 Item interlock(const Item &first, const Item &second) {
@@ -238,6 +240,7 @@ Item interlock(const Item &first, const Item &second) {
 struct Policy {
   vector<int> ids;
   double cavity = 135., width = .66, join = .25;
+  int bias = 0;
 };
 struct Solver {
   vector<Shape> shapes;
@@ -355,7 +358,7 @@ struct Solver {
     const double width = policy ? policy->width : .34;
     // A placement flush with a fabric edge only has one exposed junction.
     // Also try lining up copies of the same pattern in horizontal bands.
-    const bool bands = mode == 15 || mode == 17 || mode == 18;
+    const bool bands = mode == 15 || mode == 17 || mode == 18 || mode == 20;
     const double border = mode == 14                   ? .06 * (W - 2 * R)
                           : (mode == 16 || mode == 19) ? .12 * (W - 2 * R)
                                                        : 0.;
@@ -494,6 +497,34 @@ struct Solver {
           // the other orientations available wherever they close a gap.
           if (mode == 18 && f.h > f.w && area > W * W / 150.0)
             cost += (W - 2 * R) / 12.;
+          // Vary the front before compacting. These terms are nonnegative,
+          // so they preserve the lower bound used to prune a strip.
+          if (policy && policy->bias) {
+            const double growth = max(0., x + f.w - ans.used);
+            switch (policy->bias) {
+            case 1:
+              cost += .75 * growth;
+              break;
+            case 2:
+              cost += 2 * growth;
+              break;
+            case 3:
+              cost += 2 * growth * (f.w > f.h ? 2. : .5);
+              break;
+            case 4:
+              if (y && y + k != H)
+                cost += .1 * abs(y + k / 2. - H * .5) * dy;
+              break;
+            case 5:
+              if (area > .008 * W * W)
+                cost += W / 30. * max(f.w / f.h, 1.);
+              break;
+            case 6:
+              if (area > .008 * W * W)
+                cost += W / 30. * max(f.h / f.w, 1.);
+              break;
+            }
+          }
           cost -= bonus;
           if (cost < best) {
             best = cost;
@@ -605,8 +636,62 @@ struct Solver {
       champion.repairs = iter + 1;
     }
   }
+  // Construct full sets on a temporarily longer sheet. Retain only the
+  // shortest alternatives, then jointly translate and rotate the pieces.
+  Layout compact(int target, int rounds) {
+    const double original = L;
+    const bool fine = dy < 1.4;
+    const size_t capacity = 6;
+    mt19937 gen(45212);
+    vector<Layout> candidates;
+    int tried = 0;
+    L = original * 1.05;
+    for (; tried < rounds && !expired(); ++tried) {
+      Policy pol{order};
+      if (tried > 0) {
+        for (int z = 0; z < tried % 5; z++) {
+          int j = gen() % order.size();
+          swap(pol.ids[j], pol.ids[(j + 1 + gen() % 4) % order.size()]);
+        }
+        pol.width = .35 + (gen() % 90) * .01;
+        pol.join = .10 + (gen() % 35) * .01;
+        pol.cavity = 75 + gen() % 130;
+      }
+      if (fine)
+        mode = tried % 7 == 5 ? 18 : tried % 7 == 6 ? 19 : 17;
+      else
+        pol.bias = tried % 7;
+      auto plan = attempt(target, locked, 0, &pol);
+      if (!plan.n || plan.used > original * 1.045)
+        continue;
+      auto pos =
+          upper_bound(candidates.begin(), candidates.end(), plan.used,
+                      [](double len, const Layout &v) { return len < v.used; });
+      if (pos != candidates.end() || candidates.size() < capacity)
+        candidates.insert(pos, std::move(plan));
+      if (candidates.size() > capacity)
+        candidates.pop_back();
+      if (candidates.front().used <= original)
+        break;
+    }
+    L = original;
+    mode = 20;
+    for (auto &plan : candidates) {
+      if (expired() || plan.used > candidates.front().used + 160)
+        break;
+      if (compaction::squeeze(shapes, plan, locked.size(), fine)) {
+        plan.repairs = tried;
+        return plan;
+      }
+    }
+    Layout empty;
+    empty.repairs = tried;
+    return empty;
+  }
   Layout search(int upper, int lower, int rounds) {
     prepare();
+    if (mode == 20)
+      return lower <= upper ? compact(lower, rounds) : Layout{};
     Layout champion;
     int lo = lower - 1, hi = upper + 1;
     if (!warm.empty()) {

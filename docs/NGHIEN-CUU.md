@@ -19,10 +19,27 @@ Các công trình dưới đây có bài toán, kích thước và điều kiệ
 | [Umetani và Murakami, tìm kiếm theo đường quét](https://arxiv.org/abs/2104.04525) | Lưu các khoảng trống trên từng dải. Tính biên ngoài của cả dải để giữ cả đỉnh nhọn nằm giữa hai đường quét. |
 | [Elkeran, ghép cặp](https://doi.org/10.1016/j.ejor.2013.06.020) và [xếp tuần hoàn số lượng lớn](https://www.sciencedirect.com/science/article/abs/pii/S0377221707009320) | Thử ghép hai bản sao quay ngược đầu và căn rập theo dải có sẵn. Ghép cứng có thể làm mất vị trí tốt cho mảnh đơn nên giữ cả hai lựa chọn. |
 | [PackingSolver, tìm kiếm trên cây](https://fontanf.github.io/packingsolver/internals/irregular/tree_search.html) | Tham khảo cách tính điểm diện tích bị kẹt khi xây dựng lời giải. Bộ giải hiện tại đổi thứ tự và trọng số sau mỗi lần dựng, chưa lưu đồng thời nhiều nhánh cây. |
-| [Sparrow, chuỗi bài toán khả thi](https://arxiv.org/html/2509.13329v1) và [mã nguồn](https://github.com/JeroenGar/sparrow) | Giữ kích thước tấm cố định, tăng mục tiêu thêm một bộ. Lượt thử có thể dừng giữa chừng mà vẫn giữ được nghiệm đã kiểm tra. Chưa triển khai cơ chế gỡ chồng lấn liên tục của Sparrow. |
+| [Sparrow, chuỗi bài toán khả thi](https://arxiv.org/html/2509.13329v1) và [mã nguồn](https://github.com/JeroenGar/sparrow) | Giữ kích thước tấm cố định, tăng mục tiêu thêm một bộ. Lượt thử có thể dừng giữa chừng mà vẫn giữ được nghiệm đã kiểm tra. SeamNest tự tính các bước dịch chuyển và xoay bằng L-BFGS. |
 | [jagua-rs, tách hình học khỏi tối ưu](https://arxiv.org/abs/2508.08341) | Bộ dựng C++ có thể thay cách tính điểm độc lập với bộ kiểm tra tọa độ Python. Một chương trình NumPy riêng kiểm lại các tệp đa giác. |
 | [Gomes và Oliveira, mô phỏng luyện kim và quy hoạch tuyến tính](https://doi.org/10.1016/j.ejor.2004.09.008) và [quy hoạch nguyên theo lát dọc](https://www.sciencedirect.com/science/article/pii/S0377221723006148) | Hướng tiếp theo là cố định phần đã xếp tốt, chọn một vùng nhỏ và giải lại vùng đó. Chưa đưa trình giải quy hoạch nguyên vào bản thi. Cần đo cả chi phí khởi tạo trong giới hạn 120 giây. |
 | [Học tăng cường có thông tin hình học](https://arxiv.org/abs/2606.10611) | Bài báo nêu khác biệt khi tăng từ 4 lên 8 đa giác. Các sơ đồ ở đây có thể gồm hàng trăm mảnh. Dùng học máy cho việc ưu tiên chiến lược, còn tọa độ do thuật toán hình học quyết định. |
+
+## Nén liên tục để thêm bộ
+
+Mẫu `set_000846` minh họa một giới hạn của cách xếp từng mảnh. Sau khi đặt 34 bộ, các khe còn lại nằm rải rác giữa các hàng. Bộ thứ 35 cần thêm 24 chi tiết. Nếu thử nới sơ đồ tạm thời rồi cho các chi tiết dịch và xoay cùng nhau, có thể thu được **35 bộ, 840 mảnh, tận dụng 85,91%** trên đúng tấm 6.000 × 1.500 mm.
+
+Ý tưởng dựng một nghiệm trên dải dài hơn rồi thu dần vùng cho phép xuất phát từ cách tiếp cận khả thi của [Sparrow](https://arxiv.org/html/2509.13329v1). [Mô hình phi tuyến của PackingSolver](https://fontanf.github.io/packingsolver/internals/irregular/global_nonlinear_programming.html) cho thấy cách biểu diễn vị trí, góc xoay và điều kiện tách các phần lồi. Với hàng trăm chi tiết, SeamNest chọn giải gần đúng từng bước trên các tiếp xúc lân cận. Mã C++ trong [compact.hpp](../engine/compact.hpp) tự triển khai thuật toán. Khi một lượt thử thất bại, vẫn chưa thể kết luận bài toán vô nghiệm.
+
+1. **Thử thêm một bộ.** Từ phương án tốt nhất có n bộ, dựng phương án đủ n + 1 bộ trên dải tạm dài hơn 5%. Ở chế độ Cân bằng, thử tối đa 60 thứ tự và bộ trọng số, dải ngang 1,6 mm. Giữ tối đa 6 phương án ngắn nhất trong số các phương án vượt chiều dài cho phép không quá 4,5%.
+2. **Tìm chỗ cần dịch.** Quét hộp bao theo trục x. Với các cặp gần nhau, tính khoảng cách có dấu từ đỉnh đến cạnh gần nhất theo cả hai chiều, cộng bán kính nếu có mảnh tròn. Ràng buộc ở bốn mép được tính riêng. Các mảnh khóa có chuyển vị và góc xoay bổ sung bằng 0.
+3. **Nén và xoay.** Mỗi mảnh tự do có hai biến dịch chuyển và một biến góc. Chuẩn hóa góc theo khoảng cách từ tâm tới đỉnh xa nhất. Giảm chiều dài tối đa 0,7% mỗi bước thông thường hoặc 0,5% ở lượt tinh. Tuyến tính hóa biến thiên khe tại vị trí hiện tại, rồi giảm tổng bình phương phần thiếu khe bằng [L-BFGS của Liu và Nocedal](https://users.iems.northwestern.edu/~nocedal/PDFfiles/limited-memory.pdf), lưu bảy cặp cập nhật. Dựng lại các tiếp xúc từ tọa độ mới sau mỗi bước. Nếu không tiến triển, chuyển sang phương án khác.
+4. **Kiểm tra ở kích thước gốc.** Hai đa giác mảnh có thể cắt nhau dù không có đỉnh nằm trong nhau. Vì vậy bộ giải kiểm tra cả giao cạnh. Phương án xuất còn phải qua bộ kiểm tra độc lập với thuật toán nén, gồm phép quay, khe Euclid, mép vải và số lượng theo từng bộ. Giới hạn 15 giây áp dụng chung cho toàn bộ chế độ Cân bằng, trong đó bước nén dùng tối đa 6 giây. Khi hết giờ, vẫn giữ kết quả hợp lệ tốt nhất đã tìm được.
+
+## Đọc đúng mốc 90%
+
+Với mẫu có diện tích một bộ A, cần ít nhất ⌈0,9 × L × W / A⌉ bộ để riêng mẫu đó đạt 90%. Ví dụ, `set_000846` cần 37 bộ. Riêng `set_000493` có cận trên 7 bộ, tương ứng tối đa 88,42%. Mốc trung bình 90% trên cả tập vẫn có thể xét độc lập với yêu cầu từng mẫu đạt 90%.
+
+Trên [bảng đối chứng 80,71%](../models/benchmarks/before-compaction.csv), thay số bộ n bằng min(n + k, cận trên) và giữ nguyên diện tích từng bộ sẽ cho 85,91% với k = 1 và 90,61% với k = 2. Đây là hai phép tính giả định. Chúng chưa chứng minh có cách đặt tương ứng. Cận trên trung bình 95,92% cũng chưa xét hết các khoảng trống do hình dạng rập.
 
 ## Từ rập đến vị trí đặt
 
@@ -54,7 +71,7 @@ n ≤ floor(min(lw / A, (lw + 2r(l + w) + πr²) / (A + rP + mπr²)))
 
 Cận mới giảm một bộ ở 15/200 mẫu so với cận dựa vào đường kính. Không mẫu nào trong 200 mẫu chạm cận. Chỉ khi một phương án hợp lệ đạt cận mới có thể kết luận tối ưu về số bộ trên tấm đó. Hết thời gian hoặc thử nhiều lượt thất bại đều chưa đủ để kết luận.
 
-## Thử từng cách xếp trên 48 mẫu
+## Thử từng cách xếp trên 48 mẫu trước khi thêm bước nén
 
 Dùng 48 dòng đầu của [kết quả phiên bản trước](../models/benchmarks/previous.csv) để chỉnh tham số. Với từng đầu vào, đặt mục tiêu cao hơn phiên bản đó một bộ, dựng lại từ đầu, thử 12 lượt cho mỗi cấu hình, tối đa 15 giây **riêng từng cấu hình**. Không nạp tọa độ cũ. [Bảng chi tiết](../models/benchmarks/pilot.csv) ghi số bộ thêm được. Số 0 nghĩa là lượt đó không vượt mốc. Công cụ chẩn đoán này tách riêng khỏi đường chạy thi.
 
@@ -88,11 +105,11 @@ npm run evaluate -- --workers 4 --save
 .venv/bin/python tests/audit_polygons.py --all
 ```
 
-Lệnh đo 200 mẫu dùng ngân sách **chung 15 giây cho mỗi đầu vào**, không dùng cột kết quả trước để chọn mục tiêu. Kiểm tra kết quả lượt đầu với nhãn đã lưu, kiểm tra JSON sau khi ghi và đọc lại, rồi dùng chương trình độc lập đối chiếu lại mọi đỉnh. [Đối chiếu trước và sau](../models/benchmarks/evaluation.json) có hai nhóm riêng. Nhóm 48 mẫu dùng chỉnh tham số tăng 21 bộ. Nhóm 152 mẫu còn lại tăng 49 bộ, giảm 20,305 m² vải thừa. Tất cả thuộc dữ liệu công khai đã dùng so sánh phiên bản, chưa có điểm của bộ test ẩn.
+Lệnh đo 200 mẫu dùng ngân sách **chung 15 giây cho mỗi đầu vào**, không dùng cột kết quả trước để chọn mục tiêu. Kiểm tra kết quả lượt đầu với nhãn đã lưu, kiểm tra JSON sau khi ghi và đọc lại, rồi dùng chương trình độc lập đối chiếu lại mọi đỉnh. [Đối chiếu trước và sau](../models/benchmarks/evaluation.json) có hai nhóm riêng. So với phiên bản 80,71%, nhóm 48 mẫu dùng chỉnh tham số tăng 10 bộ. Nhóm 152 mẫu còn lại tăng 27 bộ, giảm 9,499 m² vải thừa. Tất cả thuộc dữ liệu công khai đã dùng so sánh phiên bản, chưa có điểm của bộ test ẩn.
 
-## Khi nào nên chạy Chuyên sâu
+## Đối chứng về độ mịn trước khi thêm bước nén
 
-Trên 48 mẫu chỉnh tham số, sau khi có kết quả Cân bằng, nhóm thử riêng cách 17 ở dải 0,8 mm với mục tiêu thêm một bộ. Sáu và 18 lượt không cải thiện mẫu nào. Với 52 lượt, chỉ mẫu `set_000545` tăng từ 15 lên 16 bộ. Chi phí trung bình riêng bước 52 lượt là 1,84 giây. Vì vậy bước này nằm trong Chuyên sâu. Bảng 200 mẫu phía trên chỉ tính kết quả Cân bằng.
+Ở phiên bản 80,71%, trên 48 mẫu chỉnh tham số, sau khi có kết quả Cân bằng, nhóm thử riêng cách 17 ở dải 0,8 mm với mục tiêu thêm một bộ. Sáu và 18 lượt không cải thiện mẫu nào. Với 52 lượt, chỉ mẫu `set_000545` tăng từ 15 lên 16 bộ. Chi phí trung bình riêng bước 52 lượt là 1,84 giây. Vì vậy bước này nằm trong Chuyên sâu. Ở bản hiện tại, bước nén trong chế độ Cân bằng cũng đã xếp được 16 bộ trên mẫu đó.
 
 ```sh
 npm run --silent solve -- data/iu/train/set_000545.json --quality deep --seconds 90 -o .cache/545.json
