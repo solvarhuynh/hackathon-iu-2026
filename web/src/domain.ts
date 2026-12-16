@@ -83,6 +83,21 @@ export type Info = {
     maxSeconds: number;
   };
 };
+// Keep labels consistent for saved runs and new jobs, including the step size.
+const strategyNames = new Map([
+  ["Hộp bao", "Xếp theo khung"],
+  ["Cân bằng biên", "Căn đều mép"],
+  ["Căn theo dải", "Xếp theo hàng"],
+  ["Căn dải theo biên cong", "Theo đường cong"],
+  ["Ép biên cong", "Ghép sát đường cong"],
+  ["Nén và xoay đồng thời", "Xoay và xếp sát"],
+  ["Đọc hình học", "Đang đọc mẫu"],
+]);
+export function strategyLabel(title = "") {
+  const [name, ...details] = title.split(" · ");
+  return [strategyNames.get(name) ?? name, ...details].join(" · ");
+}
+
 export const qualities = {
   quick: "Nhanh",
   auto: "Cân bằng",

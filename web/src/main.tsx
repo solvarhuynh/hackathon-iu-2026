@@ -8,16 +8,6 @@ import {
 } from "react";
 import { motion, MotionConfig, AnimatePresence } from "motion/react";
 import {
-  LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Layers3,
-  ChartNoAxesColumn,
-  BrainCircuit,
-  History as HistoryIcon,
-  FileCheck2,
-  Sun,
-  Moon,
   Upload,
   Download,
   Scissors,
@@ -49,6 +39,7 @@ import {
   errorText,
   readFile,
   qualities,
+  strategyLabel,
   type Config,
   type Job,
   type RecordRow,
@@ -57,6 +48,7 @@ import {
   type Info,
   type Quality,
 } from "./domain";
+import { pages, Sidebar } from "./Sidebar";
 import { Board } from "./Board";
 import {
   Metrics,
@@ -70,20 +62,10 @@ import {
 } from "./Panels";
 import "./styles.css";
 
-const pages = [
-  ["Tổng quan", LayoutDashboard],
-  ["Bàn giác sơ đồ", Scissors],
-  ["Thư viện rập", Layers3],
-  ["So sánh", ChartNoAxesColumn],
-  ["Kiểm tra", FileCheck2],
-  ["Mô hình AI", BrainCircuit],
-  ["Lịch sử", HistoryIcon],
-] as const;
 type Source = { data: Input; name: string };
 const initial: Config = { quality: "auto", gap: 1, seconds: 15 };
 function App() {
   const [page, setPage] = useState(0),
-    [fold, setFold] = useState(false),
     [menu, setMenu] = useState(false),
     [dark, setDark] = useState(
       () => localStorage.getItem("sn-theme") === "dark",
@@ -107,7 +89,7 @@ function App() {
     [drag, setDrag] = useState(false);
   const [revision, setRevision] = useState(0);
   const file = useRef<HTMLInputElement>(null),
-    main = useRef<HTMLElement>(null),
+    menuButton = useRef<HTMLButtonElement>(null),
     generation = useRef(0),
     toast = useRef<number>(0);
   const index = variant < 0 ? (job?.best ?? -1) : variant,
@@ -215,8 +197,19 @@ function App() {
     localStorage.setItem("sn-theme", dark ? "dark" : "light");
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", dark ? "#090909" : "#f6f9fc");
+      ?.setAttribute("content", dark ? "#000000" : "#f6f9fc");
   }, [dark]);
+  useEffect(() => {
+    if (!menu) return;
+    const mobile = window.matchMedia("(max-width: 1010px)");
+    const close = () => setMenu(false);
+    const trigger = menuButton.current;
+    mobile.addEventListener("change", close);
+    return () => {
+      mobile.removeEventListener("change", close);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [menu]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -325,29 +318,6 @@ function App() {
     }
     pick(i);
   };
-  const nav = (i: number) => {
-    const [text, Icon] = pages[i];
-    return (
-      <button
-        key={i}
-        className="navitem"
-        onClick={() => go(i)}
-        title={text}
-        aria-label={text}
-        aria-current={page === i ? "page" : undefined}
-      >
-        {page === i && (
-          <motion.div
-            className="navactive"
-            layoutId="active"
-            transition={{ type: "spring", stiffness: 395, damping: 34 }}
-          />
-        )}
-        <Icon />
-        <span>{text}</span>
-      </button>
-    );
-  };
   const openButton = (
     <button
       className="btn"
@@ -366,7 +336,7 @@ function App() {
         <div className="tools wrap">
           <h2>
             <ScanLine />
-            Sơ đồ cắt vải
+            {page === 0 ? "Sơ đồ cắt vải" : "Vị trí các mảnh"}
           </h2>
           <button
             className="chip mint"
@@ -405,11 +375,11 @@ function App() {
             onChange={(e) => selectView(+e.target.value)}
           >
             <option value="-1">
-              Tốt nhất · {job.results[job.best]?.title}
+              Tốt nhất · {strategyLabel(job.results[job.best]?.title)}
             </option>
             {job.results.map((r, i) => (
               <option key={i} value={i}>
-                {r.title} · {r.n} bộ
+                {strategyLabel(r.title)} · {r.n} bộ
               </option>
             ))}
           </select>
@@ -445,16 +415,16 @@ function App() {
           }}
         >
           <Ruler />
-          Khe nhỏ nhất{" "}
+          Khoảng cách nhỏ nhất{" "}
           <b>{view.minGap === null ? "—" : fmt(view.minGap, 3) + " mm"}</b>
         </button>
         {page === 1 && view.pairs > 0 && <span>{view.pairs} cặp ghép</span>}
         {page === 1 && view.filled > 0 && (
-          <span>{view.filled} lần lấp khe</span>
+          <span>{view.filled} lần lấp chỗ trống</span>
         )}
         {page === 0 ? (
           <button className="link push" onClick={() => go(1)}>
-            Mở bàn giác
+            Mở sơ đồ
             <ArrowRight />
           </button>
         ) : (
@@ -474,7 +444,7 @@ function App() {
   );
   return (
     <div
-      className={"shell " + (fold ? "compact " : "") + (menu ? "menu " : "")}
+      className={menu ? "shell menu" : "shell"}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
@@ -487,94 +457,38 @@ function App() {
         if (e.dataTransfer.files[0]) void upload(e.dataTransfer.files[0]);
       }}
     >
-      <div className="backdrop">
+      <div className="backdrop" aria-hidden="true">
         <div />
         <div className="wave" />
       </div>
-      {menu && (
-        <button
-          className="veil"
-          aria-label="Đóng menu"
-          onClick={() => setMenu(false)}
-        />
-      )}
-      <aside
-        className="side"
-        onPointerMove={(e) => {
-          if (e.pointerType !== "mouse") return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          e.currentTarget.style.setProperty(
-            "--glint",
-            String(e.clientY - rect.top) + "px",
-          );
-          if (!fold) return;
-          e.currentTarget
-            .querySelectorAll<HTMLElement>(".navitem")
-            .forEach((b) => {
-              const rect = b.getBoundingClientRect(),
-                distance = Math.min(
-                  1,
-                  Math.abs(e.clientY - rect.top - rect.height / 2) / 81,
-                );
-              b.style.setProperty(
-                "--dock",
-                String(1 + 0.19 * (1 + Math.cos(Math.PI * distance))),
-              );
-            });
-        }}
-        onPointerLeave={(e) => {
-          e.currentTarget.style.removeProperty("--glint");
-          e.currentTarget
-            .querySelectorAll<HTMLElement>(".navitem")
-            .forEach((b) => b.style.removeProperty("--dock"));
-        }}
-      >
-        <button className="brand" onClick={() => go(0)}>
-          <img alt="ShipCODE" src="/shipcode.png" />
-          <span>
-            Seam<b>Nest</b>
-          </span>
-        </button>
-        <button
-          className="icon collapse"
-          title={fold ? "Mở rộng" : "Thu gọn"}
-          onClick={() => {
-            if (menu) setMenu(false);
-            else setFold(!fold);
-          }}
-        >
-          {menu ? <X /> : fold ? <PanelLeftOpen /> : <PanelLeftClose />}
-        </button>
-        <nav aria-label="Điều hướng chính">
-          {[0, 1, 2].map(nav)}
-          <hr />
-          {[3, 4, 5, 6].map(nav)}
-        </nav>
-        <div className="side-end">
-          <button
-            className="switch-theme"
-            aria-label="Chế độ tối"
-            aria-pressed={dark}
-            onClick={() => setDark(!dark)}
-            title="Đổi giao diện"
-          >
-            {dark ? <Moon /> : <Sun />}
-            <span>Chế độ tối</span>
-            <i className={dark ? "on" : ""} />
-          </button>
-        </div>
-      </aside>
-      <main ref={main}>
+      <button
+        className="veil"
+        aria-label="Đóng menu"
+        tabIndex={-1}
+        onClick={() => setMenu(false)}
+      />
+      <Sidebar
+        page={page}
+        go={go}
+        dark={dark}
+        toggleTheme={() => setDark(!dark)}
+        menu={menu}
+        closeMenu={() => setMenu(false)}
+      />
+      <main inert={menu}>
         <header>
           <div className="tools">
             <button
+              ref={menuButton}
               className="icon menu-toggle"
+              aria-controls="navigation"
+              aria-expanded={menu}
               aria-label="Menu"
               onClick={() => setMenu(true)}
             >
               <Menu />
             </button>
-            <h1>{page === 0 ? "Tổng quan giác sơ đồ" : pages[page][0]}</h1>
+            <h1>{pages[page][0]}</h1>
           </div>
           <div className="actions">
             {openButton}
@@ -592,7 +506,7 @@ function App() {
           </div>
         </header>
         <input
-          aria-label="Nhập bộ rập"
+          aria-label="Nhập mẫu cắt"
           type="file"
           ref={file}
           hidden
@@ -627,7 +541,7 @@ function App() {
               <label>
                 <span>
                   <FileJson2 />
-                  Bộ rập
+                  Mẫu cắt
                 </span>
                 <button
                   title={source?.name}
@@ -668,10 +582,10 @@ function App() {
               <label>
                 <span>
                   <Ruler />
-                  Khe cắt
+                  Khoảng cách
                 </span>
                 <select
-                  aria-label="Khe cắt"
+                  aria-label="Khoảng cách"
                   value={cfg.gap}
                   disabled={busy}
                   onChange={(e) => setConfig({ ...cfg, gap: +e.target.value })}
@@ -686,10 +600,10 @@ function App() {
               <label>
                 <span>
                   <Clock3 />
-                  Giới hạn
+                  Thời gian
                 </span>
                 <select
-                  aria-label="Giới hạn"
+                  aria-label="Thời gian"
                   value={cfg.seconds}
                   disabled={busy}
                   onChange={(e) =>
@@ -732,7 +646,7 @@ function App() {
         {active && job && (
           <div className="progress">
             <LoaderCircle className="spin" />
-            {job.phase.title}
+            {strategyLabel(job.phase.title)}
             <span>
               {job.phase.index + 1}/{job.phase.total} lượt
             </span>
@@ -749,7 +663,8 @@ function App() {
         {job && page < 2 && job.gap !== cfg.gap && (
           <p className="hint">
             <InfoIcon />
-            Khe hiện tại {job.gap} mm. Chọn Tối ưu để cập nhật.
+            Khoảng cách hiện tại là {fmt(job.gap, 2)} mm. Chọn{" "}
+            {locks.length ? "Xếp lại" : "Tối ưu"} để cập nhật.
           </p>
         )}
         {page < 2 &&
@@ -806,7 +721,7 @@ function App() {
           key={page}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.34, ease: [0.2, 0, 0, 1] }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
           {page < 2 && job && view && (
             <>
@@ -880,7 +795,7 @@ function App() {
                     <Box />
                     <h2>Chưa có sơ đồ</h2>
                     <button className="btn" onClick={() => go(2)}>
-                      Chọn mẫu rập
+                      Chọn mẫu cắt
                     </button>
                   </>
                 )}
@@ -890,7 +805,7 @@ function App() {
       </main>
       {drag && (
         <div className="drop" onDragLeave={() => setDrag(false)}>
-          Thả tệp rập JSON vào đây
+          Thả tệp JSON vào đây
         </div>
       )}
       <AnimatePresence>
@@ -918,7 +833,7 @@ function App() {
           >
             <h2>Xóa lượt chạy này?</h2>
             <p className="note">
-              Xóa mọi phương án của lượt này, giữ lại tệp rập gốc.
+              Các phương án của lượt này sẽ bị xóa. Tệp gốc vẫn được giữ lại.
             </p>
             <div className="actions">
               <button className="btn" onClick={() => setRemoveId("")}>

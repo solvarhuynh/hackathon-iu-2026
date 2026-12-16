@@ -32,6 +32,7 @@ import {
   download,
   errorText,
   qualities,
+  strategyLabel,
   type RecordRow,
   type Report,
   type Placement,
@@ -55,10 +56,10 @@ export function Metrics({ job, view }: { job: Job; view: Variant }) {
       label: "Bộ hoàn chỉnh",
       value: fmt(view.n),
       unit: "bộ",
-      title: fmt(view.n * job.m) + " mảnh rập",
+      title: fmt(view.n * job.m) + " mảnh",
     },
     {
-      label: "Diện tích thừa",
+      label: "Vải thừa",
       value: fmt(view.WA / 1e6, 3),
       unit: "m²",
       title: pc(1 - view.util) + " diện tích vải",
@@ -72,7 +73,7 @@ export function Metrics({ job, view }: { job: Job; view: Variant }) {
   ];
 
   return (
-    <section className="stats" aria-label="Chỉ số giác sơ đồ">
+    <section className="stats" aria-label="Kết quả xếp mẫu">
       <dl>
         {metrics.map(({ label, value, unit, title }) => (
           <div className="stat" key={label} title={title}>
@@ -121,11 +122,11 @@ export function Compare({
   const exportTable = () =>
     download(
       "seamnest.csv",
-      "\uFEFFPhương án,Bộ,Tận dụng (%),WA (mm2),Khe (mm),Giây khi ghi nhận\n" +
+      "\uFEFFPhương án,Bộ,Tận dụng (%),Vải thừa (mm²),Khoảng cách (mm),Giây khi ghi nhận\n" +
         job.results
           .map((r) =>
             [
-              '"' + r.title.replaceAll('"', '""') + '"',
+              '"' + strategyLabel(r.title).replaceAll('"', '""') + '"',
               r.n,
               (r.util * 100).toFixed(4),
               r.WA.toFixed(4),
@@ -161,7 +162,7 @@ export function Compare({
             aria-pressed={i === index}
           >
             <span>
-              {r.title}
+              {strategyLabel(r.title)}
               {i === job.best && <BadgeCheck size={16} />}
             </span>
             <div className="bar">
@@ -174,7 +175,8 @@ export function Compare({
       </div>
       {box && (
         <div className="hint success">
-          <ArrowUp /> {job.results[job.best].n - box.n} bộ so với xếp hộp bao
+          <ArrowUp /> {job.results[job.best].n - box.n} bộ so với cách xếp theo
+          khung
         </div>
       )}
       {compact && onExpand && (
@@ -192,7 +194,7 @@ export function Compare({
                   <th>Số bộ</th>
                   <th>Vải thừa (m²)</th>
                   <th>Ghép cặp</th>
-                  <th>Lấp khe</th>
+                  <th>Lấp chỗ trống</th>
                   <th>Thời điểm</th>
                 </tr>
               </thead>
@@ -201,7 +203,7 @@ export function Compare({
                   <tr key={i}>
                     <td>
                       <button className="link" onClick={() => choose(i)}>
-                        {r.title}
+                        {strategyLabel(r.title)}
                       </button>
                     </td>
                     <td>{r.n}</td>
@@ -216,7 +218,7 @@ export function Compare({
           </div>
           {job.skipped.map((s, i) => (
             <p className="note" key={i}>
-              {s.title} · {s.reason}
+              {strategyLabel(s.title)} · {s.reason}
             </p>
           ))}
         </>
@@ -245,7 +247,7 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
         </h2>
         <span
           className="chip subtle"
-          title="So với hộp bao, tính theo số tấm nguyên và chưa trừ giá trị vải dư."
+          title="So với cách xếp theo khung. Tính theo số tấm nguyên, chưa trừ giá trị vải dư."
         >
           Ước tính
         </span>
@@ -276,7 +278,7 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
         </label>
       </div>
       {!ref ? (
-        <p className="note">Cần có phương án hộp bao để so sánh.</p>
+        <p className="note">Cần có kết quả xếp theo khung để so sánh.</p>
       ) : (
         <>
           <div className="kv">
@@ -284,7 +286,7 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
             <b>{fmt(diff, 3)} m²</b>
           </div>
           <div className="kv">
-            <span>Vải nguyên khổ cuối tấm</span>
+            <span>Chiều dài vải dư cuối tấm</span>
             <b>{fmt(job.data.L - view.used, 1)} mm</b>
           </div>
           {saved !== null && Number.isSafeInteger(count) && count <= 1e8 ? (
@@ -328,7 +330,8 @@ export function Pieces({
     <section className="glass panel">
       <h2>
         <Layers3 />
-        Chi tiết bộ rập <span className="chip">{data.pieces.length} loại</span>
+        Các mảnh trong bộ{" "}
+        <span className="chip">{data.pieces.length} loại</span>
       </h2>
       <div className="pieces">
         {data.pieces.map((p, i) => (
@@ -376,9 +379,9 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
               {job.choice.order.map((id, i) => (
                 <div className="rank" key={id}>
                   <span className="chip">{i + 1}</span>
-                  <b>{info.modes[id]}</b>
+                  <b>{strategyLabel(info.modes[id])}</b>
                   <em
-                    title={`Chênh lệch so với ${info.modes[modes[0]]}, tính theo điểm phần trăm`}
+                    title={`Chênh lệch so với ${strategyLabel(info.modes[modes[0]])}, tính theo điểm phần trăm`}
                   >
                     {job.choice.gain[modes.indexOf(id)] > 0 ? "+" : ""}
                     {fmt(job.choice.gain[modes.indexOf(id)], 2)} đpt
@@ -393,7 +396,7 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         <section className="glass panel">
           <h2>
             <ScanLine />
-            Cận trên của sơ đồ
+            Số bộ tối đa theo lý thuyết
           </h2>
           {job && (
             <>
@@ -408,19 +411,19 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
                 </b>
               </div>
               <div className="kv">
-                <span>Tính thêm khe cắt</span>
+                <span>Tính cả khoảng cách</span>
                 <b>{fmt(job.bound)} bộ</b>
               </div>
               <div className="kv">
                 <span>Để đạt 90%</span>
                 <b>
-                  {target > job.bound ? "Vượt cận trên" : fmt(target) + " bộ"}
+                  {target > job.bound ? "Vượt giới hạn" : fmt(target) + " bộ"}
                 </b>
               </div>
               <div className="kv">
                 <span>
                   {job.results[job.best]?.n === job.bound
-                    ? "Đạt cận trên"
+                    ? "Đã đạt tối đa"
                     : "Đã xếp được"}
                 </span>
                 <b>{job.results[job.best]?.n ?? 0} bộ</b>
@@ -506,9 +509,9 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
           </p>
         )}
         <p className="note">
-          AI dự đoán chênh lệch so với {info.modes[modes[0]]}, tính bằng điểm
-          phần trăm. Bộ kiểm tra hình học xác nhận tọa độ. Codex hỗ trợ nghiên
-          cứu, thiết kế, lập trình và kiểm thử.
+          AI dự đoán chênh lệch so với {strategyLabel(info.modes[modes[0]])},
+          tính bằng điểm phần trăm. Bộ kiểm tra hình học xác nhận tọa độ. Codex
+          hỗ trợ nghiên cứu, thiết kế, lập trình và kiểm thử.
         </p>
         <div className="tools wrap">
           {[
@@ -666,7 +669,7 @@ export function History({
         <table>
           <thead>
             <tr>
-              <th>Tệp rập</th>
+              <th>Tệp mẫu</th>
               <th>Thời điểm</th>
               <th>Chế độ</th>
               <th>Số bộ</th>
@@ -810,7 +813,7 @@ export function Verify({
           </div>
         </div>
         <p className="note">
-          {job.name} · {title} · Khe {fmt(job.gap, 2)} mm
+          {job.name} · {title} · Khoảng cách {fmt(job.gap, 2)} mm
         </p>
         {message && <p className="hint alert">{message}</p>}
         {result && (
@@ -819,7 +822,8 @@ export function Verify({
               {result.valid ? (
                 <>
                   <CircleCheck />
-                  Hợp lệ · {result.n} bộ · {pc(result.util)} · Khe nhỏ nhất{" "}
+                  Hợp lệ · {result.n} bộ · {pc(result.util)} · Khoảng cách nhỏ
+                  nhất{" "}
                   {result.minGap === null ? "—" : fmt(result.minGap, 6) + " mm"}
                 </>
               ) : (

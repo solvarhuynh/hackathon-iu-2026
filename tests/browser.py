@@ -57,9 +57,9 @@ def exercise(url, tmp):
         settle()
 
         def check_metrics():
-            strip = p.get_by_role("region", name="Chỉ số giác sơ đồ")
+            strip = p.get_by_role("region", name="Kết quả xếp mẫu")
             expect(strip.locator("dt")).to_have_text(
-                ["Tận dụng vải", "Bộ hoàn chỉnh", "Diện tích thừa", "Thời gian chạy"]
+                ["Tận dụng vải", "Bộ hoàn chỉnh", "Vải thừa", "Thời gian chạy"]
             )
             expect(strip.locator("dd span")).to_have_text(["%", "bộ", "m²", "giây"])
             expect(strip.locator("svg, .badge, .glass")).to_have_count(0)
@@ -88,6 +88,9 @@ def exercise(url, tmp):
             ).to_have_count(0)
             text = p.locator("body").inner_text()
             for removed in [
+                "giác sơ đồ",
+                "Mở bàn giác",
+                "Thư viện rập",
                 "Máy cục bộ",
                 "IT Hackathon 2026",
                 "SeamNest · ShipCODE",
@@ -97,20 +100,59 @@ def exercise(url, tmp):
 
         check_shell()
         check_metrics()
+        expect(p).to_have_title("SeamNest · Xếp mẫu cắt vải")
+        expect(p.locator("header h1")).to_have_text("Tổng quan")
+        expect(p.get_by_label("Khoảng cách", exact=True)).to_have_value("1")
+        expect(p.locator(".chart")).to_contain_text("Xếp theo khung")
         shot("desktop")
         p.locator(".switch-theme").click()
         p.reload()
         settle()
         expect(p.locator("html")).to_have_attribute("data-theme", "dark")
-        expect(p.locator("html")).to_have_css("background-color", "rgb(9, 9, 9)")
-        assert (
-            p.locator("html").evaluate(
-                "el => getComputedStyle(el).getPropertyValue('--orange').trim()"
-            )
-            == "#ff862e"
+        for selector in ("html", ".backdrop"):
+            expect(p.locator(selector)).to_have_css("background-color", "rgb(0, 0, 0)")
+        expect(p.locator(".backdrop")).to_have_css("background-image", "none")
+        expect(p.locator(".run.primary")).to_have_css("color", "rgb(34, 20, 5)")
+        assert "rgb(247, 122, 11)" in p.locator(".run.primary").evaluate(
+            "el => getComputedStyle(el).backgroundImage"
         )
+        expect(p.locator(".export")).to_have_css("color", "rgb(255, 176, 106)")
+        expect(nav("Tổng quan")).to_have_css("color", "rgb(255, 161, 84)")
+        expect(p.locator(".switch-theme i")).to_have_css(
+            "background-color", "rgb(255, 134, 46)"
+        )
+        expect(p.locator(".backdrop div:visible")).to_have_count(0)
+        expect(p.locator('meta[name="theme-color"]')).to_have_attribute(
+            "content", "#000000"
+        )
+        expect(p.locator(".mainboard")).to_have_css(
+            "background-color", "rgba(0, 0, 0, 0)"
+        )
+        assert p.locator(".mainboard").evaluate(
+            "el => getComputedStyle(el).backdropFilter.includes('blur(')"
+        )
+        session = p.context.new_cdp_session(p)
+        for feature, mode in (
+            ("prefers-reduced-transparency", "reduce"),
+            ("prefers-contrast", "more"),
+        ):
+            session.send(
+                "Emulation.setEmulatedMedia",
+                {"features": [{"name": feature, "value": mode}]},
+            )
+            expect(p.locator(".mainboard")).to_have_css("backdrop-filter", "none")
+            expect(p.locator(".mainboard")).to_have_css(
+                "background-color", "rgb(20, 20, 20)"
+            )
+        session.send("Emulation.setEmulatedMedia", {"features": []})
+        session.detach()
         check_metrics()
         shot("dark-home")
+        btn("Mở sơ đồ").click()
+        expect(nav("Sơ đồ cắt")).to_have_attribute("aria-current", "page")
+        expect(p.locator("header h1")).to_have_text("Sơ đồ cắt")
+        nav("Tổng quan").click()
+        settle()
         p.set_viewport_size({"width": 390, "height": 844})
         p.wait_for_timeout(500)
         check_width()
@@ -128,9 +170,38 @@ def exercise(url, tmp):
             settle()
         assert p.locator(".cut").count() > 0
         original = p.locator(".cut").count()
-        btn("Thu gọn").click()
-        p.wait_for_timeout(600)
+        # Reverse a partially completed transition before the next paint.
+        # The toggle, glass, selected item and drawing must stay in place.
+        jumps = p.evaluate("""() => {
+            const btn = document.querySelector('.collapse');
+            const read = () => ['.side-glass', '.collapse', '.nav-fill', '.fabric', '.timeline']
+                .flatMap(s => {
+                    const {left, top, width, height} = document.querySelector(s).getBoundingClientRect();
+                    return [left, top, width, height];
+                });
+            const changes = [];
+            for (let i = 0; i < 3; i++) {
+                const from = read();
+                btn.click();
+                changes.push(Math.max(...read().map((x, i) => Math.abs(x - from[i]))));
+                const animations = document.querySelector('.side-glass').getAnimations();
+                if (!animations.length) throw Error('Missing sidebar animation');
+                for (const a of document.getAnimations()) {
+                    if (a instanceof Animation && a.id === '' && a.playState === 'running'
+                        && a.effect.getTiming().duration === 380) a.currentTime = 85;
+                }
+            }
+            return changes;
+        }""")
+        assert max(jumps) < 1, jumps
+        p.locator(".side[data-moving]").wait_for(state="detached")
+        expect(btn("Mở rộng")).to_have_attribute("aria-expanded", "false")
+        expect(p.locator(".side-glass")).to_have_css("width", "78px")
+        p.emulate_media(reduced_motion="reduce")
         btn("Mở rộng").click()
+        expect(p.locator(".side[data-moving]")).to_have_count(0)
+        expect(p.locator(".side-glass")).to_have_css("width", "232px")
+        p.emulate_media(reduced_motion="no-preference")
         p.get_by_title("Phóng to", exact=True).click()
         expect(p.locator(".scale")).to_have_text("125%")
         p.get_by_title("Đặt lại khung nhìn").click()
@@ -148,7 +219,7 @@ def exercise(url, tmp):
         expect(p.locator(".cut")).to_have_count(original)
         p.get_by_label("Lọc theo bộ").select_option("1")
         p.get_by_label("Lọc theo bộ").select_option("0")
-        p.get_by_text("Khe nhỏ nhất", exact=False).first.click()
+        p.get_by_text("Khoảng cách nhỏ nhất", exact=False).first.click()
         expect(p.locator(".board-foot .accent")).to_be_visible()
         p.locator(".board-foot .accent").click()
         p.get_by_placeholder("Nhập đơn giá").fill("85000")
@@ -198,7 +269,7 @@ def exercise(url, tmp):
         expect(p.get_by_text("Codex", exact=False)).to_be_visible()
         nav("So sánh").click()
         p.locator(".bar-row").first.click()
-        expect(nav("Bàn giác sơ đồ")).to_have_attribute("aria-current", "page")
+        expect(nav("Sơ đồ cắt")).to_have_attribute("aria-current", "page")
         check_metrics()
         p.get_by_label("Chế độ tối ưu").select_option("quick")
         p.locator('[data-cut="0"] polygon').click()
@@ -212,7 +283,7 @@ def exercise(url, tmp):
         settle()
         expect(p.locator(".selected").last).to_contain_text("1 mảnh đã khóa")
         btn("Mở khóa tất cả").click()
-        nav("Thư viện rập").click()
+        nav("Thư viện mẫu").click()
         p.get_by_label("Tìm mẫu").fill("000019")
         expect(p.locator(".list button")).to_have_count(1)
         p.get_by_text("Dùng mẫu", exact=False).first.click()
@@ -237,7 +308,7 @@ def exercise(url, tmp):
         with p.expect_response(
             lambda r: r.url.endswith("/jobs") and r.request.method == "POST"
         ) as creation:
-            p.get_by_label("Nhập bộ rập").set_input_files(tmp / "mixed.json")
+            p.get_by_label("Nhập mẫu cắt").set_input_files(tmp / "mixed.json")
         assert creation.value.status == 202
         settle()
         expect(p.locator(".file-select")).to_contain_text("mixed.json")
@@ -270,11 +341,16 @@ def exercise(url, tmp):
             check_metrics()
             if width in [390, 1024]:
                 shot("width" + str(width))
+        btn("Menu").click()
+        expect(btn("Đóng thanh bên")).to_be_focused()
+        p.keyboard.press("Escape")
+        expect(p.locator(".side")).to_be_hidden()
+        expect(btn("Menu")).to_be_focused()
         for target in [
-            "Thư viện rập",
+            "Thư viện mẫu",
             "So sánh",
             "Mô hình AI",
-            "Bàn giác sơ đồ",
+            "Sơ đồ cắt",
             "Kiểm tra",
             "Lịch sử",
             "Tổng quan",

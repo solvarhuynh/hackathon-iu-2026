@@ -223,7 +223,7 @@ def create(req: Run):
         require(req.quality != "viewer", "Mở khóa các mảnh trước khi chạy Demo IU.")
         require(req.previous is not None, "Thiếu sơ đồ nguồn.")
         require(
-            meta(req.previous)["data"] == req.data, "Sơ đồ nguồn không cùng bộ rập."
+            meta(req.previous)["data"] == req.data, "Sơ đồ đã chọn dùng mẫu cắt khác."
         )
         base = json.loads(payload(req.previous, req.variant))["placements"]
         require(
