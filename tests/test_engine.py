@@ -176,7 +176,7 @@ def test_offset_bound():
         assert result["valid"] and result["n"] <= mixed.bound(g)
 
 
-@pytest.mark.parametrize("mode", [*range(8), *range(11, 21)])
+@pytest.mark.parametrize("mode", [*range(8), *range(11, 22)])
 def test_all_modes(mode):
     p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
     plan, meta = trial(p, mode, seconds=5, gap=1.5, rounds=2)
@@ -233,6 +233,67 @@ def test_compaction_rejects_overflow_and_obeys_deadline():
     assert not plan and not meta["aborted"]
     plan, meta = trial(p, 20, step=1.6, rounds=100000, target=1, seconds=0.02)
     assert not plan and meta["aborted"]
+
+
+@pytest.mark.parametrize("step", [1.6, 2.2])
+def test_beam_preserves_quantities_and_sheet(step):
+    p = Problem({"L": 920, "W": 420, "pieces": [rect, concave, {**disc, "radius": 18}]})
+    plan, meta = trial(p, 21, step=step, gap=2, target=5, rounds=6)
+    result = check(p, json.loads(json.dumps(plan)), 2)
+    assert result["valid"] and result["n"] == 5 and result["minGap"] >= 2
+    assert meta["repairs"] >= 5 * len(p.ps) and meta["used"] <= p.L
+    impossible = Problem({"L": 119, "W": 90, "pieces": [rect]})
+    assert not trial(impossible, 21, step=step, target=1)[0]
+    assert not trial(p, 21, step=step, target=p.bound(1) + 1)[0]
+    assert not trial(p, 21, step=step, target=5, pins=plan[:1])[0]
+    assert not trial(p, 21, step=step, target=5, seconds=0)[0]
+
+
+def test_beam_keeps_alternative_prefixes():
+    # On this sheet a single best partial arrangement can strand the last type.
+    dims = [(16, 22), (20, 30), (35, 23), (19, 16)]
+    pieces = [
+        dict(id=str(i), quantity=1, vertices=[[0, 0], [w, 0], [w, h], [0, h]])
+        for i, (w, h) in enumerate(dims)
+    ]
+    p = Problem(dict(L=138, W=82, pieces=pieces))
+    plan, meta = trial(p, 21, target=4, step=2.2, rounds=6)
+    result = check(p, plan)
+    assert meta["repairs"] > 5 * len(dims)
+    assert result["valid"] and result["n"] == 4 and result["minGap"] >= 1
+
+
+def test_offline_trial_can_finish_writing_large_request(tmp_path, monkeypatch):
+    # Exceed pipe capacity and delay reading past the interactive poll interval.
+    # A second communicate(input=None) would leave the child waiting forever.
+    from engine import core
+
+    solver = tmp_path / "slow-reader"
+    solver.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys, time\n"
+        "time.sleep(0.22)\n"
+        "assert len(sys.stdin.read()) == 2**20\n"
+        "print('0 0 0 0 0 0')\n"
+    )
+    solver.chmod(0o700)
+    monkeypatch.setattr(core, "BIN", solver)
+    monkeypatch.setattr(core, "encode", lambda *args: ("x" * (2**20), 1))
+    plan, meta = trial(Problem(example), 17, seconds=3)
+    assert plan == [] and not meta["aborted"]
+
+
+def test_portfolio_split_and_features():
+    from engine.portfolio import ACTIONS, data
+
+    x, y, test = data(workers=1, rebuild=False)
+    assert x.shape == (800, 16)
+    assert y.shape == (800, 12) and len(set(ACTIONS)) == 12
+    assert len(test) == len(set(test)) == 200
+    assert (y > 0).all() and (y <= 1).all()
+    # The trial labels must be integer counts of complete sets.
+    counts = y / x[:, 2:3]
+    assert abs(counts - counts.round()).max() < 1e-8
 
 
 def test_model_split():

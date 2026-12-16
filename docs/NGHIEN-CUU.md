@@ -1,4 +1,4 @@
-# Giác thêm một bộ rập trên khổ vải cố định
+# Xếp thêm một bộ rập trên khổ vải cố định
 
 [Thuyết minh S1](DE-CUONG-S1.md) · [Bảng 200 mẫu](../models/benchmarks/evaluation.csv) · [Tổng hợp](../models/benchmarks/evaluation.json)
 
@@ -18,7 +18,7 @@ Các công trình dưới đây có bài toán, kích thước và điều kiệ
 | [Burke và cộng sự, no-fit polygon](https://dspace.stir.ac.uk/handle/1893/15777?mode=simple) và [mở rộng cho đoạn thẳng và cung tròn](https://doi.org/10.1287/opre.1090.0770) | Với mỗi độ lệch dọc, lấy độ dịch ngang an toàn từ hiệu biên lớn nhất. Đây chỉ là biên tiếp cận từ một phía. Chưa tính toàn bộ đa giác cấm và các hốc bên trong nó. |
 | [Umetani và Murakami, tìm kiếm theo đường quét](https://arxiv.org/abs/2104.04525) | Lưu các khoảng trống trên từng dải. Tính biên ngoài của cả dải để giữ cả đỉnh nhọn nằm giữa hai đường quét. |
 | [Elkeran, ghép cặp](https://doi.org/10.1016/j.ejor.2013.06.020) và [xếp tuần hoàn số lượng lớn](https://www.sciencedirect.com/science/article/abs/pii/S0377221707009320) | Thử ghép hai bản sao quay ngược đầu và căn rập theo dải có sẵn. Ghép cứng có thể làm mất vị trí tốt cho mảnh đơn nên giữ cả hai lựa chọn. |
-| [PackingSolver, tìm kiếm trên cây](https://fontanf.github.io/packingsolver/internals/irregular/tree_search.html) | Tham khảo cách tính điểm diện tích bị kẹt khi xây dựng lời giải. Bộ giải hiện tại đổi thứ tự và trọng số sau mỗi lần dựng, chưa lưu đồng thời nhiều nhánh cây. |
+| [PackingSolver, tìm kiếm trên cây](https://fontanf.github.io/packingsolver/internals/irregular/tree_search.html) | Giữ nhiều cách xếp dở dang và tính điểm theo phần vải đã dùng sau mỗi loại mảnh. |
 | [Sparrow, chuỗi bài toán khả thi](https://arxiv.org/html/2509.13329v1) và [mã nguồn](https://github.com/JeroenGar/sparrow) | Giữ kích thước tấm cố định, tăng mục tiêu thêm một bộ. Lượt thử có thể dừng giữa chừng mà vẫn giữ được nghiệm đã kiểm tra. SeamNest tự tính các bước dịch chuyển và xoay bằng L-BFGS. |
 | [jagua-rs, tách hình học khỏi tối ưu](https://arxiv.org/abs/2508.08341) | Bộ dựng C++ có thể thay cách tính điểm độc lập với bộ kiểm tra tọa độ Python. Một chương trình NumPy riêng kiểm lại các tệp đa giác. |
 | [Gomes và Oliveira, mô phỏng luyện kim và quy hoạch tuyến tính](https://doi.org/10.1016/j.ejor.2004.09.008) và [quy hoạch nguyên theo lát dọc](https://www.sciencedirect.com/science/article/pii/S0377221723006148) | Hướng tiếp theo là cố định phần đã xếp tốt, chọn một vùng nhỏ và giải lại vùng đó. Chưa đưa trình giải quy hoạch nguyên vào bản thi. Cần đo cả chi phí khởi tạo trong giới hạn 120 giây. |
@@ -33,20 +33,71 @@ Mẫu `set_000846` minh họa một giới hạn của cách xếp từng mảnh
 1. **Thử thêm một bộ.** Từ phương án tốt nhất có n bộ, dựng phương án đủ n + 1 bộ trên dải tạm dài hơn 5%. Ở chế độ Cân bằng, thử tối đa 60 thứ tự và bộ trọng số, dải ngang 1,6 mm. Giữ tối đa 6 phương án ngắn nhất trong số các phương án vượt chiều dài cho phép không quá 4,5%.
 2. **Tìm chỗ cần dịch.** Quét hộp bao theo trục x. Với các cặp gần nhau, tính khoảng cách có dấu từ đỉnh đến cạnh gần nhất theo cả hai chiều, cộng bán kính nếu có mảnh tròn. Ràng buộc ở bốn mép được tính riêng. Các mảnh khóa có chuyển vị và góc xoay bổ sung bằng 0.
 3. **Nén và xoay.** Mỗi mảnh tự do có hai biến dịch chuyển và một biến góc. Chuẩn hóa góc theo khoảng cách từ tâm tới đỉnh xa nhất. Giảm chiều dài tối đa 0,7% mỗi bước thông thường hoặc 0,5% ở lượt tinh. Tuyến tính hóa biến thiên khe tại vị trí hiện tại, rồi giảm tổng bình phương phần thiếu khe bằng [L-BFGS của Liu và Nocedal](https://users.iems.northwestern.edu/~nocedal/PDFfiles/limited-memory.pdf), lưu bảy cặp cập nhật. Dựng lại các tiếp xúc từ tọa độ mới sau mỗi bước. Nếu không tiến triển, chuyển sang phương án khác.
-4. **Kiểm tra ở kích thước gốc.** Hai đa giác mảnh có thể cắt nhau dù không có đỉnh nằm trong nhau. Vì vậy bộ giải kiểm tra cả giao cạnh. Phương án xuất còn phải qua bộ kiểm tra độc lập với thuật toán nén, gồm phép quay, khe Euclid, mép vải và số lượng theo từng bộ. Giới hạn 15 giây áp dụng chung cho toàn bộ chế độ Cân bằng, trong đó bước nén dùng tối đa 6 giây. Khi hết giờ, vẫn giữ kết quả hợp lệ tốt nhất đã tìm được.
+4. **Kiểm tra ở kích thước gốc.** Hai đa giác mảnh có thể cắt nhau dù không có đỉnh nằm trong nhau. Vì vậy bộ giải kiểm tra cả giao cạnh. Phương án xuất còn phải qua bộ kiểm tra độc lập với thuật toán nén, gồm phép quay, khe Euclid, mép vải và số lượng theo từng bộ. Giới hạn 15 giây áp dụng chung cho toàn bộ chế độ Cân bằng, trong đó lượt nén đầu dùng tối đa 8,5 giây. Khi hết giờ, vẫn giữ kết quả hợp lệ tốt nhất đã tìm được.
+
+## Thử nhiều cách xếp sau mỗi loại mảnh
+
+Một hàng rập tiết kiệm vài milimét trước mắt có thể tạo ra khe dài và hẹp ở hàng kế tiếp. Nếu chỉ giữ một cách xếp, bộ giải phải dựng lại từ đầu mỗi khi gặp ngõ cụt. [Tìm kiếm trên cây của PackingSolver](https://fontanf.github.io/packingsolver/internals/irregular/tree_search.html) và [biến thể dành cho cụm lặp](https://fontanf.github.io/packingsolver/internals/irregular/tree_search_periodic_packing.html) gợi ý cách giữ nhiều lựa chọn. [Nghiên cứu beam search cho bài toán xếp dải](https://arxiv.org/abs/2503.08711) xét hình chữ nhật. Với rập IU, chúng tôi tự tính trạng thái theo các khoảng trống của từng dải và lấy trọn một loại mảnh làm một bước.
+
+1. Sau khi tìm được n bộ, thử dựng n + 1 bộ từ đầu nếu không có mảnh khóa. Xét từng loại theo diện tích giảm dần. Mỗi nhánh chứa các vị trí đã đặt, những khoảng trống còn dùng được và thông tin căn hàng. Các nhánh con bắt đầu từ cùng phần đã xếp.
+2. Với mỗi nhánh, thử năm cách tính chi phí đặt mảnh. Thay đổi mức ưu tiên hướng xoay, độ dài tăng thêm, khoảng trống và độ lệch giữa các dải. Nếu thiếu một bản sao của loại đang xét thì bỏ nhánh.
+3. Gọi xᵢ là biên phải dải i, h là số dải, X là chiều dài đã dùng. Khi còn loại chưa xếp, ưu tiên giá trị nhỏ của Σxᵢ/h + αX + βΣ|xᵢ − xᵢ₋₁|. Lượt dải 2,2 mm dùng (α, β) = (0,22, 0,012). Lượt 1,6 mm dùng (0,05, 0,003) để chấp nhận biên gồ ghề hơn cho mảnh nhỏ. Giữ tối đa sáu nhánh. Bỏ các điểm gần trùng nhau trong 0,05 mm có thể bỏ sót hai bố cục khác nhau.
+4. Ở bước cuối, ưu tiên chiều dài thực. Khi dựng chỉ được vượt chiều dài nội bộ tối đa 4,5%. Bước nén phải đưa các mảnh về đúng tấm ban đầu. Chỉ thay kết quả khi đủ bộ và qua kiểm tra hình học. Nếu hết giờ, lấy kết quả đã kiểm tra trước đó.
+
+Trên 48 mẫu thử, khi cấp riêng thời gian để tìm thêm một bộ so với bản 81,42%, dải 2,2 mm tìm được phương án cho `set_000609` và `set_000529`. Dải 1,6 mm tìm được phương án cho `set_000577`. Một thử nghiệm khác chọn góc giảm khoảng cách lặp ngang của hai bản sao, quét ±9° mỗi 0,75° quanh hướng hộp bao, chưa tăng số bộ trên mẫu nào. Các phép thử này dùng số bộ cũ làm mục tiêu chẩn đoán. Bảng kết quả chính đo lại từ đầu vào gốc, không cung cấp sẵn số bộ hay vị trí.
+
+### Chi phí và hiệu quả
+
+Trong lần chạy đầu, các lượt tháo và xếp lại đi trước bước nén, bốn tác vụ dùng chung tiến trình Python. Kết quả trên 200 tệp đạt 81,5127%, thời gian trung bình 12,33 giây. Một số lượt nén không kịp trả kết quả. Trên 48 mẫu thử của bản 81,42%, 10 mẫu có phương án tốt nhất từ nén và xoay. Vì vậy nhóm chuyển một số lượt sửa cục bộ ra sau bước nén và tìm kiếm theo chùm khi đầu vào phù hợp miền huấn luyện. Tách bốn tác vụ thành bốn tiến trình để kiểm tra hình học của tệp này không giữ khóa trình thông dịch Python của tệp khác.
+
+Trong bản đo cuối cùng, riêng hai lượt tìm kiếm theo chùm cộng lại tốn trung bình 2,24 giây mỗi tệp. Chúng trực tiếp bổ sung 11 bộ trên 11 mẫu, tương ứng 5,623 m² so với phương án ngay trước mỗi lượt. Đây là số đo trong cùng lần chạy. So với bản 81,42% trước đó, tổng diện tích thừa giảm 5,115 m². Chênh lệch giữa hai phép so sánh còn chịu ảnh hưởng bởi thứ tự các lượt và thời gian tính toán.
+
+Hai mẫu giảm một bộ so với bản 81,42% đều dừng gần hết 15 giây. Chạy riêng lại từ đầu bằng CLI với `--quality deep --seconds 90` và kiểm tra độc lập bằng NumPy cho kết quả sau. Thời gian thực tính cả khởi động và ghi tệp. Không thay hai dòng của bảng Cân bằng bằng số liệu Chuyên sâu.
+
+| Mẫu | Bản 81,42% | Cân bằng mới | Chuyên sâu | Thời gian thực | Khe nhỏ nhất |
+|---|---:|---:|---:|---:|---:|
+| `set_000375` | 27 | 26 | 27 | 43,34 giây | 1,020671 mm |
+| `set_000846` | 35 | 34 | 35 | 47,66 giây | 1,018954 mm |
+
+## So sánh mô hình chọn lượt đầu
+
+[Cách chọn thuật toán theo từng đầu vào trong SATzilla](https://arxiv.org/abs/1111.2249) gợi ý học mức cải thiện của từng lựa chọn. Với bài IU, dự đoán theo diện tích tiết kiệm giúp phân biệt hai tệp cùng tăng một bộ nhưng dùng lượng vải khác nhau. Mỗi lượt chọn một trong 12 cấu hình tạo bởi ba cách 11, 17, 18 và bốn độ rộng dải 5, 3,8, 2,2 hoặc 1,6 mm. Đặc trưng đầu vào gồm 16 số mô tả hình và số lượng. Mục tiêu học là tỷ lệ dùng vải trừ trung bình 12 cấu hình của cùng mẫu, tính theo điểm phần trăm.
+
+- [Bảng số bộ](../models/benchmarks/portfolio.csv) gồm 9.600 lượt dựng trên đúng 800 mẫu huấn luyện. Chia năm phần với seed 20261216. Ở mỗi lượt, chỉ dùng bốn phần huấn luyện để chọn cách cố định và học dự đoán. Tính tỷ lệ tận dụng trên phần còn lại.
+- Mỗi lần chỉ chọn một cấu hình. Không dùng kết quả của 12 lần chạy làm đặc trưng lúc dự đoán. Mức cao nhất nếu biết trước cách tốt nhất trong 12 chỉ là mốc tham khảo cho lượt đầu, không phải cận trên của bài toán.
+- Chỉ đưa mô hình học có trung bình cao nhất và cách cố định tốt nhất sang 200 tệp tách riêng. Kiểm tra tọa độ sau khi ghi và đọc JSON. [Kết quả](../models/benchmarks/portfolio.json) tách riêng phép đo này với kết quả sau khi sửa và nén. Bộ giải ngoại tuyến không đọc các bảng đo.
+
+| Phương án | Trung bình 5 phần trên 800 mẫu |
+|---|---:|
+| Cố định, chọn trên các phần huấn luyện | 78,8173% |
+| ExtraTrees | 78,8420% |
+| Random Forest | 78,8010% |
+| XGBoost | 78,7696% |
+| Giả sử biết trước cách tốt nhất | 79,4138% |
+
+Trên 200 tệp đánh giá, ExtraTrees đạt 78,9370% so với 78,9500% của cách 17 ở dải 1,6 mm. Có 3 mẫu tăng số bộ, 193 mẫu giữ nguyên và 4 mẫu giảm. Mô hình mới kém cách cố định 0,0130 điểm phần trăm trên tập đánh giá nên chưa thay XGBoost trong ứng dụng. Không dùng các kết quả này làm nhãn huấn luyện.
+
+[Bản thảo Geometry-Aware Reinforcement Learning for 2D Irregular Nesting](https://arxiv.org/abs/2606.10611) học cách đặt trực tiếp từ hình học. Tác giả ghi nhận lợi thế nhỏ ở bài bốn đa giác và khó khăn khi tăng lên tám. Trong mẫu `set_000577`, riêng một bộ đã có nhiều chi tiết và cần xếp lặp lại. Vì vậy hướng thử hợp lý là học cách chọn nhánh ở từng loại mảnh, giữ bước kiểm tra hình học độc lập. Chưa có kết quả huấn luyện học tăng cường cho dữ liệu IU.
+
+Để chạy lại so sánh ba mô hình trên CPU với nhãn có sẵn, dùng lệnh sau. Dùng `npm run portfolio -- --refresh` để dựng lại toàn bộ 9.600 kết quả huấn luyện và kiểm tra từng sơ đồ trước khi ghi đè bảng.
+
+```sh
+npm run portfolio
+```
 
 ## Đọc đúng mốc 90%
 
 Với mẫu có diện tích một bộ A, cần ít nhất ⌈0,9 × L × W / A⌉ bộ để riêng mẫu đó đạt 90%. Ví dụ, `set_000846` cần 37 bộ. Riêng `set_000493` có cận trên 7 bộ, tương ứng tối đa 88,42%. Mốc trung bình 90% trên cả tập vẫn có thể xét độc lập với yêu cầu từng mẫu đạt 90%.
 
-Trên 200 tấm có tổng diện tích 1.800 m², mốc 90% cho phép thừa tối đa 180 m². Bản hiện tại thừa 334,421 m² nên cần xếp thêm **154,421 m²** rập đủ bộ. Nếu mỗi mẫu tăng tối đa k bộ mà vẫn tuân theo cận trên, ta có hai kịch bản sau.
+Trên 200 tấm có tổng diện tích 1.800 m², mốc 90% cho phép thừa tối đa 180 m². Bản hiện tại thừa 329,306 m² nên cần xếp thêm **149,306 m²** rập đủ bộ. Nếu mỗi mẫu tăng tối đa k bộ mà vẫn tuân theo cận trên, ta có hai kịch bản sau.
 
 | Điểm xuất phát | Thêm tối đa 1 bộ mỗi mẫu | Thêm tối đa 2 bộ mỗi mẫu |
 |---|---:|---:|
 | [Bản trước, 80,71%](../models/benchmarks/before-compaction.csv) | 85,91% | 90,61% |
-| [Bản hiện tại, 81,42%](../models/benchmarks/evaluation.csv) | 86,62% | 91,28% |
+| [Sau khi nén, 81,42%](../models/benchmarks/before-beam.csv) | 86,62% | 91,28% |
+| [Bản hiện tại, 81,71%](../models/benchmarks/evaluation.csv) | 86,91% | 91,49% |
 
-Mỗi ô tính theo min(n + k, cận trên) cho từng tấm. Để tìm số bộ tối thiểu còn thiếu, giả sử có thể dùng hết số chỗ từ n đến cận trên. Xếp các chỗ này theo diện tích một bộ từ lớn đến nhỏ. Ngay cả 270 bộ lớn nhất cũng chỉ thêm 154,140 m². Phải có **ít nhất 271 bộ mới** để đủ diện tích. Nếu xếp hạng theo tổng diện tích tối đa có thể thêm trên mỗi tấm, cần cải thiện **ít nhất 102 mẫu**. Hai cận này được tính riêng. Chưa có sơ đồ chứng minh có thể đồng thời đạt cả hai. Cận trên trung bình 95,92% cũng chưa xét hết các khoảng trống do hình dạng rập.
+Mỗi ô tính theo min(n + k, cận trên) cho từng tấm. Để tìm số bộ tối thiểu còn thiếu, giả sử có thể dùng hết số chỗ từ n đến cận trên. Xếp các chỗ này theo diện tích một bộ từ lớn đến nhỏ. Phải có **ít nhất 262 bộ mới** để đủ diện tích. Nếu xếp hạng theo tổng diện tích tối đa có thể thêm trên mỗi tấm, cần cải thiện **ít nhất 101 mẫu**. Hai cận này được tính riêng. Chưa có sơ đồ chứng minh có thể đồng thời đạt cả hai. Cận trên trung bình 95,92% cũng chưa xét hết các khoảng trống do hình dạng rập.
 
 Chạy `npm run evaluate -- --report-only` để tính lại trường `target90` trong [báo cáo](../models/benchmarks/evaluation.json). Số liệu giả định chỉ dùng để phân tích. Bộ giải không đọc kết quả của 200 mẫu để chọn cách xếp.
 
@@ -115,12 +166,12 @@ Trên 200 mẫu còn lại, dùng cố định cách 17 đạt 78,9316%. Lượt
 ```sh
 npm run data
 npm run train
-npm run evaluate -- --pilot --workers 3
+npm run portfolio
 npm run evaluate -- --workers 4 --save
 .venv/bin/python tests/audit_polygons.py --all
 ```
 
-Lệnh đo 200 mẫu dùng ngân sách **chung 15 giây cho mỗi đầu vào**, không dùng cột kết quả trước để chọn mục tiêu. Kiểm tra kết quả lượt đầu với nhãn đã lưu, kiểm tra JSON sau khi ghi và đọc lại, rồi dùng chương trình độc lập đối chiếu lại mọi đỉnh. [Đối chiếu trước và sau](../models/benchmarks/evaluation.json) có hai nhóm riêng. So với phiên bản 80,71%, nhóm 48 mẫu dùng chỉnh tham số tăng 10 bộ. Nhóm 152 mẫu còn lại tăng 27 bộ, giảm 9,499 m² vải thừa. Tất cả thuộc dữ liệu công khai đã dùng so sánh phiên bản, chưa có điểm của bộ test ẩn.
+Lệnh đo 200 mẫu dùng ngân sách **chung 15 giây cho mỗi đầu vào**, không dùng cột kết quả trước để chọn mục tiêu. Kiểm tra kết quả lượt đầu với nhãn đã lưu, kiểm tra JSON sau khi ghi và đọc lại, rồi dùng chương trình độc lập đối chiếu lại mọi đỉnh. [Đối chiếu trước và sau](../models/benchmarks/evaluation.json) có hai nhóm riêng. So với phiên bản 81,42%, nhóm 48 mẫu dùng chỉnh tham số tăng 1 bộ, giảm 0,778 m² vải thừa. Nhóm 152 mẫu còn lại tăng 8 bộ, giảm 4,338 m² vải thừa. Tất cả thuộc dữ liệu công khai đã dùng so sánh phiên bản, chưa có điểm của bộ test ẩn.
 
 ## Đối chứng về độ mịn trước khi thêm bước nén
 

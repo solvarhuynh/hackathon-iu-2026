@@ -1,0 +1,25 @@
+{
+  "train": 800,
+  "folds": 5,
+  "seed": 20261216,
+  "actions": 12,
+  "fixedMode": 17,
+  "fixedStep": 1.6,
+  "meanUtil": {
+    "fixed": 78.817342,
+    "ExtraTrees": 78.842028,
+    "RandomForest": 78.801049,
+    "XGBoost": 78.769581
+  },
+  "bestLearned": "ExtraTrees",
+  "oracle": 79.413833,
+  "holdout": {
+    "count": 200,
+    "fixed": 78.950004,
+    "learned": 78.937036,
+    "wins": 3,
+    "ties": 193,
+    "losses": 4,
+    "differentAction": 42
+  }
+}

@@ -10,6 +10,7 @@
     "test": "node scripts/run.mjs --test",
     "data": "node scripts/data.mjs",
     "train": "node scripts/run.mjs --train",
+    "portfolio": "node scripts/run.mjs --portfolio",
     "solve": "node scripts/run.mjs --solve",
     "test:ui": "node scripts/run.mjs --ui-test",
     "evaluate": "node scripts/run.mjs --evaluate"

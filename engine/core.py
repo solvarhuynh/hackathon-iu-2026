@@ -27,6 +27,7 @@ MODES = [
     "Ưu tiên chiều dài",
     "Ép biên cong",
     "Nén và xoay đồng thời",
+    "Xếp nhiều phương án",
 ]
 
 
@@ -104,9 +105,15 @@ def trial(
                 if left <= 0:
                     raise subprocess.TimeoutExpired(str(BIN), seconds)
                 try:
-                    output, _ = proc.communicate(input=data, timeout=min(0.15, left))
+                    wait = min(0.15, left) if cancel else left
+                    output, _ = proc.communicate(input=data, timeout=wait)
                     break
                 except subprocess.TimeoutExpired:
+                    # Retrying with input=None drains stdout but cannot finish
+                    # writing a partially sent request. Do not strand the child
+                    # waiting on stdin for the rest of this pass.
+                    if not cancel or (proc.stdin and not proc.stdin.closed):
+                        raise
                     data = None
             if proc.returncode:
                 raise subprocess.CalledProcessError(proc.returncode, str(BIN))
@@ -351,16 +358,32 @@ def solve(
             (11, 2.0, 1.7, 12),
             (19, 1.4, 1.9, 12),
             (15, 3.0, 1.0, 12),
+        ]
+        repairs = [
             (12, 3.0, 1.6, 14),
             (6, 3.0, 1.0, 0),
             (4, 4.0, 1.2, 0),
             (5, 4.0, 1.5, 4),
             (7, 3.0, 1.5, 10),
             (11, 1.5, 1.5, 6),
+        ]
+        # The learned portfolio starts from polygons in the training domain.
+        # Give compression and the beam time before the slower local repairs.
+        # Keep the original repair order for locks and other input families.
+        if not choice["ai"]:
+            schedule += repairs
+        schedule += [
             (17, 1.25, 2.4, 16),
             (18, 1.8, 2.0, 14),
-            (20, 1.6, 6.0, 60),
+            (20, 1.6, 12.0 if quality == "deep" else 8.5, 60),
         ]
+        # Extend the verified incumbent only. The beam stores complete batches
+        # of one type at a time, so keep pinned layouts on the other passes.
+        if not pins:
+            window = 10.0 if quality == "deep" else 6.0
+            schedule += [(21, 2.2, window, 6), (21, 1.6, window, 6)]
+        if choice["ai"]:
+            schedule += repairs
     if quality == "deep":
         schedule += [
             (20, 1.25, 8.0, 64),
@@ -386,7 +409,7 @@ def solve(
             label += f" · {step:g} mm".replace(".", ",")
         # The three learned starts run independently at training resolution.
         refine = mode == 7 or (mode >= 11 and rounds > 0)
-        emit("phase", dict(title=label, index=idx, total=len(schedule)))
+        emit("phase", dict(mode=mode, title=label, index=idx, total=len(schedule)))
         try:
             plan, meta = trial(
                 p,

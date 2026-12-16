@@ -67,7 +67,8 @@ if (
   run(process.execPath, ["scripts/data.mjs"]);
 }
 const setup = ["sync", "--inexact", "--frozen"];
-if (action === "--train") setup.push("--group", "train");
+if (action === "--train" || action === "--portfolio")
+  setup.push("--group", "train");
 if (action === "--test" || action === "--ui-test") setup.push("--group", "qa");
 if (!existsSync(py) || action !== "--solve") run("uv", setup);
 if (
@@ -89,13 +90,16 @@ if (
   ]);
   renameSync(tmp, exe);
 }
-if (action === "--solve" || action === "--train" || action === "--evaluate") {
+if (["--solve", "--train", "--evaluate", "--portfolio"].includes(action)) {
   run(py, [
     "-m",
     "engine." +
-      { "--solve": "cli", "--train": "train", "--evaluate": "evaluate" }[
-        action
-      ],
+      {
+        "--solve": "cli",
+        "--train": "train",
+        "--evaluate": "evaluate",
+        "--portfolio": "portfolio",
+      }[action],
     ...args.slice(1),
   ]);
 } else {

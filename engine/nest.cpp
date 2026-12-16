@@ -303,15 +303,39 @@ struct Solver {
     stable_sort(order.begin(), order.end(),
                 [&](int a, int b) { return shapes[a].area > shapes[b].area; });
   }
+  struct Branch {
+    Layout plan;
+    vector<Row> rows;
+    vector<int> starts, ends;
+    double rank = 0;
+  };
   Layout attempt(int n, const vector<Pose> &fixed, int seed,
-                 const Policy *policy = nullptr, double *progress = nullptr) {
+                 const Policy *policy = nullptr, double *progress = nullptr,
+                 Branch *branch = nullptr) {
     Layout ans;
     ans.n = n;
-    vector<Row> rows(H);
+    // Only the reconstruction pass may grow beyond the real sheet.
+    const double limit = branch ? L * 1.045 : L;
+    vector<Row> rows;
     vector<double> prefix(H + 1), edge(H);
     vector<int> qty;
     for (auto &s : shapes)
       qty.push_back(s.count * n);
+    vector<int> starts, ends;
+    const bool bands =
+        mode == 15 || mode == 17 || mode == 18 || mode == 20 || mode == 21;
+    if (branch && branch->plan.n) {
+      ans = std::move(branch->plan);
+      rows = std::move(branch->rows);
+      starts = std::move(branch->starts);
+      ends = std::move(branch->ends);
+    } else {
+      rows.resize(H);
+      if (bands) {
+        starts.assign(H + 1, -1);
+        ends.assign(H + 1, -1);
+      }
+    }
     for (auto b : fixed) {
       if (--qty[b.id] < 0)
         return {};
@@ -326,7 +350,11 @@ struct Solver {
       ans.poses.push_back(b);
       ans.used = max(ans.used, x + f.w);
     }
-    if (fill) {
+    if (branch) {
+      // Each child only needs the profiles of the next type.
+      for (auto &item : singles[policy->ids.front()])
+        item.reset();
+    } else if (fill) {
       for (auto &group : singles)
         for (auto &item : group)
           item.reset();
@@ -358,15 +386,9 @@ struct Solver {
     const double width = policy ? policy->width : .34;
     // A placement flush with a fabric edge only has one exposed junction.
     // Also try lining up copies of the same pattern in horizontal bands.
-    const bool bands = mode == 15 || mode == 17 || mode == 18 || mode == 20;
     const double border = mode == 14                   ? .06 * (W - 2 * R)
                           : (mode == 16 || mode == 19) ? .12 * (W - 2 * R)
                                                        : 0.;
-    vector<int> starts, ends;
-    if (bands) {
-      starts.assign(H + 1, -1);
-      ends.assign(H + 1, -1);
-    }
     for (int code : seq) {
       if (expired())
         return {};
@@ -458,7 +480,7 @@ struct Solver {
           double x = max(
               {0., surface[0] - left[0], surface[k - 1] - left[k - 1],
                surface[k / 2] - left[k / 2], surface[anchor] - left[anchor]});
-          if (policy && x + f.w > L + 1e-8)
+          if (policy && x + f.w > limit + 1e-8)
             continue;
           double bonus = 0;
           if (!y || y + k == H)
@@ -484,7 +506,7 @@ struct Solver {
           double cost = x + width * f.w + penalty * loss / area +
                         .08 * max(0., x + f.w - ans.used);
           if (policy) {
-            if (x + f.w > L + 1e-8)
+            if (x + f.w > limit + 1e-8)
               continue;
             // A steep step at either end of a placement can leave a narrow
             // unusable canyon. Price both junctions with the existing front.
@@ -534,7 +556,7 @@ struct Solver {
           }
         }
       }
-      if (!chosen || bx + chosen->p.w > L + 1e-8)
+      if (!chosen || bx + chosen->p.w > limit + 1e-8)
         return {};
       auto &f = chosen->p;
       for (int t = 0; t < f.size(); t++)
@@ -548,6 +570,11 @@ struct Solver {
         *progress += shapes[id].area * chosen->parts.size();
       ans.pairs += code < 0;
       ans.filled += filled;
+    }
+    if (branch) {
+      branch->rows = std::move(rows);
+      branch->starts = std::move(starts);
+      branch->ends = std::move(ends);
     }
     return ans;
   }
@@ -688,8 +715,82 @@ struct Solver {
     empty.repairs = tried;
     return empty;
   }
+  // Beam search over complete batches. Siblings share a prefix but pay
+  // different costs for orientation, joins and growth of the front. Keep
+  // the best few distinct scores, not every alternative in the tree.
+  Layout beam(int target, int width) {
+    Layout empty;
+    if (!locked.empty() || width < 1)
+      return empty;
+    const size_t capacity = min(width, 8);
+    const bool fine = dy < 1.8;
+    mt19937 rng(841);
+    vector<Branch> pool(1);
+    for (int id : order) {
+      vector<Branch> next;
+      next.reserve(capacity + 1);
+      for (const auto &parent : pool) {
+        for (int j = 0; j < 5; ++j) {
+          if (expired())
+            return empty;
+          Policy pol{{id}};
+          if (j) {
+            pol.width = .24 + (rng() % 115) * .01;
+            pol.cavity = 65 + rng() % 180;
+            pol.join = .08 + (rng() % 42) * .01;
+            pol.bias = j < 3 ? j + 4 : j == 3 ? 2 : rng() % 7;
+          }
+          Branch child = parent;
+          ++empty.repairs;
+          child.plan = attempt(target, {}, 0, &pol, nullptr, &child);
+          if (!child.plan.n)
+            continue;
+          double sum = 0, rough = 0;
+          for (int t = 0; t < H; ++t) {
+            sum += child.rows[t].end;
+            if (t)
+              rough += abs(child.rows[t].end - child.rows[t - 1].end);
+          }
+          // The finer pass tolerates valleys that smaller pieces can fill.
+          child.rank = id == order.back()
+                           ? child.plan.used
+                           : sum / H + child.plan.used * (fine ? .05 : .22) +
+                                 rough * (fine ? .003 : .012);
+          if (any_of(next.begin(), next.end(), [&](const Branch &other) {
+                return abs(other.rank - child.rank) < .05;
+              }))
+            continue;
+          auto pos = lower_bound(next.begin(), next.end(), child.rank,
+                                 [](const Branch &other, double rank) {
+                                   return other.rank < rank;
+                                 });
+          if (pos != next.end() || next.size() < capacity)
+            next.insert(pos, std::move(child));
+          if (next.size() > capacity)
+            next.pop_back();
+        }
+      }
+      if (next.empty())
+        return empty;
+      pool = std::move(next);
+    }
+    // Discard the strip data before solving the continuous problem.
+    for (auto &b : pool)
+      b.rows.clear();
+    for (auto &b : pool) {
+      if (expired())
+        break;
+      if (compaction::squeeze(shapes, b.plan, 0, false)) {
+        b.plan.repairs = empty.repairs;
+        return std::move(b.plan);
+      }
+    }
+    return empty;
+  }
   Layout search(int upper, int lower, int rounds) {
     prepare();
+    if (mode == 21)
+      return lower <= upper ? beam(lower, rounds) : Layout{};
     if (mode == 20)
       return lower <= upper ? compact(lower, rounds) : Layout{};
     Layout champion;

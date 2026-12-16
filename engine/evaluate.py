@@ -5,7 +5,7 @@ import csv
 import json
 import statistics
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from decimal import Decimal
 from functools import partial
 
@@ -24,9 +24,18 @@ def evaluate(row, save=False):
     title = ""
     attempts = 0
     bad = 0
+    beam_started = None
+    beam_seconds = 0.0
+    beam_sets = 0
 
     def emit(event, info, plan=None):
         nonlocal first, first_n, best, title, box, attempts, bad
+        nonlocal beam_started, beam_seconds, beam_sets
+        if event == "phase" and info["mode"] == 21:
+            beam_started = time.monotonic()
+        if beam_started is not None and event in ("result", "skip"):
+            beam_seconds += time.monotonic() - beam_started
+            beam_started = None
         if event == "result":
             attempts += 1
             if first is None:
@@ -37,6 +46,8 @@ def evaluate(row, save=False):
             if info["mode"] == 0:
                 box = info["n"]
             if info["improved"]:
+                if info["mode"] == 21:
+                    beam_sets += info["n"] - max(0, best)
                 best = info["n"]
                 title = info["title"]
         if event == "skip":
@@ -75,6 +86,8 @@ def evaluate(row, save=False):
         valid=result["valid"],
         attempts=attempts,
         rejected=bad,
+        beam_sets=beam_sets,
+        beam_seconds=round(beam_seconds, 4),
     )
 
 
@@ -142,7 +155,9 @@ def main():
         (ROOT / ".cache" / "placements").mkdir(exist_ok=True)
     out = []
     with (
-        ThreadPoolExecutor(max_workers=args.workers) as pool,
+        # Run separate offline solvers. Geometry validation in one worker
+        # must not hold the Python interpreter lock of another timed run.
+        ProcessPoolExecutor(max_workers=args.workers) as pool,
         (ROOT / ".cache" / "evaluation.csv").open("w") as h,
     ):
         for i, r in enumerate(pool.map(partial(evaluate, save=args.save), rows)):
@@ -163,13 +178,16 @@ def main():
 
 def summary(rows):
     mean = statistics.mean
+    times = sorted(float(r["seconds"]) for r in rows)
     return dict(
         count=len(rows),
         valid=sum(str(r["valid"]) == "True" for r in rows),
         sets=sum(int(r["n"]) for r in rows),
         meanUtil=mean(float(r["util"]) * 100 for r in rows),
-        meanSeconds=mean(float(r["seconds"]) for r in rows),
-        maxSeconds=max(float(r["seconds"]) for r in rows),
+        meanSeconds=mean(times),
+        medianSeconds=statistics.median(times),
+        p95Seconds=times[(95 * len(times) - 1) // 100],
+        maxSeconds=times[-1],
         totalWA=sum(float(r["WA"]) for r in rows) / 1e6,
         firstMismatch=sum(r["first"] != r["expected"] for r in rows),
         better=sum(int(r["n"]) > int(r["n_best3"]) for r in rows),
@@ -252,12 +270,19 @@ def report_only(d):
             return list(csv.DictReader(f))
 
     rows = read("evaluation.csv")
-    baseline = read("before-compaction.csv")
+    baseline = read("before-beam.csv")
     if len(rows) != len(baseline) or {r["file"] for r in rows} != {
         r["file"] for r in baseline
     }:
         raise ValueError("Benchmark inputs changed")
     report = summary(rows)
+    if "beam_sets" in rows[0]:
+        report["beam"] = dict(
+            improved=sum(int(r["beam_sets"]) > 0 for r in rows),
+            extraSets=sum(int(r["beam_sets"]) for r in rows),
+            savedWA=sum(int(r["beam_sets"]) * float(r["area"]) for r in rows) / 1e6,
+            meanSeconds=statistics.mean(float(r["beam_seconds"]) for r in rows),
+        )
     report["comparison"] = comparison(rows, baseline)
     report["target90"] = target_90(rows)
     # On this fixed-sheet benchmark the score of a complete set is its area.

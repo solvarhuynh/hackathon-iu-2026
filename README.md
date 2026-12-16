@@ -1,6 +1,6 @@
 # SeamNest | ShipCODE
 
-Ứng dụng giác sơ đồ cho IT Hackathon 2026 của Trường Đại học Quốc tế. Mục tiêu là tăng số **bộ rập hoàn chỉnh** trên tấm 6.000 × 1.500 mm, giữ khe giữa hai mảnh ít nhất 1 mm và cho phép chạm mép vải.
+Ứng dụng xếp mẫu cắt vải cho IT Hackathon 2026 của Trường Đại học Quốc tế. Mục tiêu là tăng số **bộ rập hoàn chỉnh** trên tấm 6.000 × 1.500 mm, giữ khe giữa hai mảnh ít nhất 1 mm và cho phép chạm mép vải.
 
 [Mở ứng dụng khi máy chủ đang chạy](http://127.0.0.1:8786) · [Thuyết minh S1](docs/DE-CUONG-S1.md) · [Nghiên cứu thuật toán](docs/NGHIEN-CUU.md) · [Số liệu 200 mẫu](models/benchmarks/evaluation.csv) · [Giao diện sáng](docs/dashboard.png) · [Bản di động](docs/mobile.png)
 
@@ -22,18 +22,19 @@ Lần đầu mở với thư viện, hệ thống tính mẫu đầu tiên trong
 
 ## Demo trong 90 giây
 
-1. Vào **Thư viện rập**, tìm `000000`, dùng mẫu với chế độ **Cân bằng**, khe 1 mm và giới hạn 15 giây. Mở **So sánh** để chỉ ra sự khác nhau giữa xếp hộp bao và bám mép vải.
+1. Vào **Thư viện mẫu**, tìm `000000`, dùng mẫu với chế độ **Cân bằng**, khe 1 mm và giới hạn 15 giây. Mở **So sánh** để chỉ ra sự khác nhau giữa **Xếp theo khung** và **Bám mép vải**.
 2. Trên lần chạy tham chiếu, số bộ tăng từ 25 lên 30. Nhập 280 bộ và giá giả định 85.000 đ/m² ở **Hiệu quả sản xuất**. Số tấm mua nguyên giảm từ 12 xuống 10, tương đương 18 m² và 1.530.000 đ. Đổi thành 100 bộ, cả hai phương án cần 4 tấm. Đây là minh họa cách tính tiền khi làm tròn số tấm, chưa tính vải dư tái dùng.
-3. Bấm **Khe nhỏ nhất** để tô cặp gần nhất. Vào **Bàn giác sơ đồ**, chọn một mảnh, khóa rồi xếp lại. Có thể phóng to, kéo khung, xem từng bộ, lọc theo mã hoặc phát lại các mảnh theo thứ tự lưu trong kết quả.
+3. Bấm **Khoảng cách nhỏ nhất** để tô cặp gần nhất. Vào **Sơ đồ cắt**, chọn một mảnh, khóa rồi xếp lại. Có thể phóng to, kéo khung, xem từng bộ, lọc theo mã hoặc phát lại các mảnh theo thứ tự lưu trong kết quả.
 4. Bấm **Kiểm tra** để kiểm tra phương án theo tệp đầu vào hiện tại, hoặc mở một JSON kết quả khác. Xem lỗi theo chỉ số mảnh. Bấm **Xuất JSON** để lấy tọa độ đang chọn. SVG dùng xem/in và CSV dùng phân tích. Hai định dạng này không dùng chấm bài.
-5. Dùng mẫu `set_000846`. Trong **So sánh**, xem kết quả tăng từ 33 bộ ở lượt đầu lên 34 bộ khi căn dải và 35 bộ sau khi nén. Mở **Mô hình AI** để xem cận trên và số bộ cần thiết để đạt 90% trên mẫu này.
+5. Mở mẫu `000248`. Trong **So sánh**, đối chiếu lượt đầu 9 bộ với lượt **Xếp nhiều phương án** đạt 10 bộ ở lần đo tham chiếu. Tỷ lệ dùng vải tăng từ 76,91% lên 85,45%. Với đơn giả định 90 bộ, số tấm nguyên cần mua giảm từ 10 xuống 9. Kiểm tra khe và xuất JSON để đối chiếu. Khi máy bận, dùng chế độ Chuyên sâu để có thêm thời gian.
+6. Với mẫu `000846`, một lượt chạy riêng có thể tăng từ 33 lên 34 bộ khi căn dải và 35 bộ sau khi nén. Giới hạn thời gian có thể khiến bước nén chưa hoàn tất. Mở **Mô hình AI** để so sánh số bộ thực tế với cận trên và số bộ cần cho mốc 90%.
 
 ## Chọn chế độ
 
 | Tên | CLI | Thời gian mặc định trên web | Cách dùng |
 | --- | --- | ---: | --- |
 | Nhanh | quick | 5 s | Ba cách khởi tạo, hộp bao và hai lượt tìm thêm bộ nếu còn thời gian |
-| Cân bằng | auto | 15 s | Căn dải, ghép ngược đầu, lấp khe, nén và xoay đồng thời |
+| Cân bằng | auto | 15 s | Căn dải, ghép ngược đầu, lấp khe, giữ nhiều cách xếp rồi nén và xoay |
 | Chuyên sâu | deep | 90 s | Thử dải hẹp tới 0,8 mm, góc lệch ±1,5° và thêm lượt sửa bố trí |
 | Demo IU | viewer | 15 s | Chỉ xoay bội 90°, giữ khoảng trống quanh từng cạnh và giới hạn 400 mảnh đủ bộ để nạp vào trang minh họa |
 
@@ -66,17 +67,20 @@ Mốc đo ngày 16/12/2026 dùng 200 tệp tách khỏi 800 tệp huấn luyện
 | Lượt đầu do XGBoost chọn | 3.648 | 78,90% | 379,729 m² |
 | Tốt nhất trong ba cách khởi tạo mới | 3.662 | 79,17% | 374,925 m² |
 | [Trước khi nén](models/benchmarks/before-compaction.csv) | 3.732 | 80,71% | 347,298 m² |
-| **Cân bằng, bản hiện tại** | **3.769** | **81,42%** | **334,421 m²** |
+| [Sau khi nén](models/benchmarks/before-beam.csv) | 3.769 | 81,42% | 334,421 m² |
+| **Cân bằng, bản hiện tại** | **3.778** | **81,71%** | **329,306 m²** |
 
-So với bản 80,71%, hệ thống xếp thêm **37 bộ**, giảm **12,877 m²** vải thừa (3,71%). Có 37 mẫu tăng số bộ, 163 mẫu giữ nguyên, không có mẫu giảm. Tổng WA phụ thuộc vào diện tích từng bộ nên hai phương án bằng tổng số bộ có thể khác WA.
+So với bản 81,42%, nhóm xếp thêm **9 bộ** và giảm tổng WA **5,115 m²** (1,53%). Có 11 mẫu tăng số bộ, 187 mẫu giữ nguyên và 2 mẫu giảm. Mỗi bộ có diện tích khác nhau tùy mã hàng.
 
-**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Chưa có sơ đồ nào đạt cận trên của chính mẫu đó.
+**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Để đạt trung bình 90% còn phải tiết kiệm 149,306 m² trên 200 tấm.
 
-**Phạm vi đo.** Nhóm dùng 48 mẫu đầu để thử tham số. Trên 152 mẫu còn lại, số bộ tăng 27, tỷ lệ tận dụng tăng từ 80,56% lên 81,25%, tổng WA giảm 3,57%. Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
+**Phạm vi đo.** Dùng 48 mẫu đầu để thử tham số, đạt 82,14%. Trên 152 mẫu còn lại, tỷ lệ dùng vải từ 81,25% thành 81,57%, tổng WA giảm 4,338 m². Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
 
-**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.212 mảnh, khe nhỏ nhất 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình tăng từ 2,73 lên 4,84 giây, lâu nhất 11,52 giây ở bản mới. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi tác vụ dùng một luồng C++ trên CPU. Tải máy có thể làm thay đổi thời gian và số bộ tìm được. [Kết quả từng mẫu](models/benchmarks/evaluation.csv) · [Tổng hợp](models/benchmarks/evaluation.json).
+**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.473 mảnh, khe nhỏ nhất 1,010000 mm. Đặt ngân sách tìm kiếm 15 giây mỗi mẫu. Tính cả kiểm tra phương án, thời gian trung bình là 10,12 giây, trung vị 10,19 giây, p95 14,87 giây và lâu nhất 15,02 giây. Đề cho phép 120 giây mỗi mẫu. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Bản mới tách các tác vụ Python thành bốn tiến trình thay cho bốn luồng. Thời gian và số bộ có thể thay đổi theo tải máy. [Kết quả từng mẫu](models/benchmarks/evaluation.csv) · [Tổng hợp](models/benchmarks/evaluation.json).
 
 **Đóng góp của AI.** XGBoost xếp thứ tự thử giữa cân bằng biên, căn dải theo biên cong và ưu tiên chiều dài. Chọn cấu hình bằng kiểm định chéo 5 phần trên 800 mẫu huấn luyện. Lượt đầu theo mô hình đạt 78,9039%, thấp hơn 0,0277 điểm phần trăm so với dùng cố định cách căn dải theo biên cong. Mô hình chọn đúng hoặc đồng hạng tốt nhất 186/200 lần. Phần cải thiện chủ yếu đến từ cách đặt mảnh và tìm thêm bộ. [Đối chứng 16 đặc trưng](models/benchmarks/first-pass.json) · [Sáu cấu hình và mô hình đã chọn](models/benchmarks/metrics.json).
+
+Trong [thử nghiệm 12 cách khởi tạo](models/benchmarks/portfolio.json), ExtraTrees đạt 78,9370%, cách cố định tốt nhất trên tập huấn luyện đạt 78,9500% trên cùng 200 mẫu. Đây là kết quả lượt đầu. Kết quả Cân bằng ở trên dùng XGBoost và các bước tìm kiếm hình học.
 
 ## Kiểm thử và huấn luyện lại
 
@@ -87,6 +91,8 @@ So với bản 80,71%, hệ thống xếp thêm **37 bộ**, giảm **12,877 m²
 | `npm run test:ui` | Playwright dùng Chrome cài trên máy, thư mục lịch sử tạm, ảnh trong `.cache/screens` |
 | `npm run train` | Tạo lại 3.000 nhãn đã kiểm tra rồi huấn luyện XGBoost trên CPU |
 | `npm run train -- --fit-only` | Giữ bảng nhãn hiện có, chạy lại phần thăm dò và huấn luyện |
+| `npm run portfolio` | So sánh ExtraTrees, Random Forest và XGBoost trên 12 cách khởi tạo, không thay mô hình ứng dụng |
+| `npm run portfolio -- --refresh` | Dựng lại 9.600 nhãn huấn luyện của thử nghiệm trên rồi đo lại |
 | `npm run evaluate -- --pilot` | So sánh riêng từng cách tìm thêm bộ trên 48 mẫu, ghi `pilot.csv` |
 | `npm run evaluate -- 5` | Chạy nhanh 5 mẫu đầu của tập đánh giá, ghi CSV tạm |
 | `npm run evaluate` | Đo lại đủ 200 mẫu và thay bảng tổng hợp, CSV trong `models/benchmarks/` |
@@ -103,7 +109,8 @@ Chỉ cần XGBoost và OpenMP khi huấn luyện. Trên macOS có thể cài Op
 2. **Giảm khe khó dùng.** Bộ giải tính biên phải trên mỗi dải ngang, xét cả phần đệm tròn quanh đỉnh và phần đệm song song với cạnh. Ưu tiên bám mép hoặc căn thẳng các rập cùng loại. Khi chọn vị trí mới, nó xét cả diện tích trống bị kẹt và độ chênh giữa biên mới với hai dải bên cạnh. Một mảnh đặt hơi xa hơn có thể để lại khoảng trống liền mạch vừa cho mảnh lớn tiếp theo.
 3. **Đổi thứ tự và góc.** Bắt đầu bằng bốn thứ tự theo kích thước và số lượng. Thử đổi cặp trong thứ tự tốt, thay đổi trọng số tính điểm và khởi động lại khi chững. Ở chế độ Chuyên sâu, bổ sung các góc gần hướng hình bao.
 4. **Nén và xoay đồng thời.** Dựng thử bộ tiếp theo trên một dải tạm dài hơn 5%. Chọn tối đa sáu sơ đồ ngắn nhất và dịch chuyển, xoay các mảnh tự do bằng L-BFGS. Kết quả phải nằm trong tấm gốc và giữ nguyên mọi mảnh khóa.
-5. **Bỏ qua vị trí chắc chắn kém.** Dùng một số dải làm cận dưới cho tọa độ ngang. Lưu vị trí đã loại trong cùng lượt xếp và tính lại khi bắt đầu lượt mới. Kết quả cuối phải qua kiểm tra trên hình gốc.
+5. **Giữ nhiều cách xếp.** Khi không có mảnh khóa, sau mỗi loại rập, giữ tối đa sáu phương án có biên ngắn và ít khe sâu. Xếp đủ bộ rồi mới nén các phương án ngắn nhất. Trên tấm thật, kiểm tra lại tọa độ, khe và số lượng trước khi thay kết quả.
+6. **Bỏ qua vị trí chắc chắn kém.** Dùng một số dải làm cận dưới cho tọa độ ngang. Lưu vị trí đã loại trong cùng lượt xếp và tính lại khi bắt đầu lượt mới. Kết quả cuối phải qua kiểm tra trên hình gốc.
 
 ## Cấu trúc và giới hạn
 

@@ -52,17 +52,22 @@ Nhóm dùng 1.000 tệp huấn luyện công khai [6]. Qua kiểm đếm có 11.
 | Lượt đầu do XGBoost chọn | 3.648 | 78,90% | 379,729 m² |
 | Tốt nhất trong ba cách khởi tạo mới | 3.662 | 79,17% | 374,925 m² |
 | [Trước khi nén](../models/benchmarks/before-compaction.csv) | 3.732 | 80,71% | 347,298 m² |
-| **Cân bằng, bản hiện tại** | **3.769** | **81,42%** | **334,421 m²** |
+| [Sau khi nén](../models/benchmarks/before-beam.csv) | 3.769 | 81,42% | 334,421 m² |
+| **Cân bằng, bản hiện tại** | **3.778** | **81,71%** | **329,306 m²** |
 
-So với bản 80,71%, hệ thống xếp thêm **37 bộ**, giảm **12,877 m²** vải thừa (3,71%). Có 37 mẫu tăng số bộ, 163 mẫu giữ nguyên, không có mẫu giảm. Tổng WA phụ thuộc vào diện tích từng bộ nên hai phương án bằng tổng số bộ có thể khác WA.
+So với bản 81,42%, nhóm xếp thêm **9 bộ** và giảm tổng WA **5,115 m²** (1,53%). Có 11 mẫu tăng số bộ, 187 mẫu giữ nguyên và 2 mẫu giảm. Mỗi bộ có diện tích khác nhau tùy mã hàng.
 
-**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Chưa có sơ đồ nào đạt cận trên của chính mẫu đó.
+**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Để đạt trung bình 90% còn phải tiết kiệm 149,306 m² trên 200 tấm.
 
-**Phạm vi đo.** Nhóm dùng 48 mẫu đầu để thử tham số. Trên 152 mẫu còn lại, số bộ tăng 27, tỷ lệ tận dụng tăng từ 80,56% lên 81,25%, tổng WA giảm 3,57%. Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
+**Phạm vi đo.** Dùng 48 mẫu đầu để thử tham số, đạt 82,14%. Trên 152 mẫu còn lại, tỷ lệ dùng vải từ 81,25% thành 81,57%, tổng WA giảm 4,338 m². Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
 
-**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.212 mảnh, khe nhỏ nhất 1,01 mm. Với ngân sách 15 giây mỗi mẫu, thời gian trung bình tăng từ 2,73 lên 4,84 giây, lâu nhất 11,52 giây ở bản mới. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Mỗi tác vụ dùng một luồng C++ trên CPU. Tải máy có thể làm thay đổi thời gian và số bộ tìm được. [Kết quả từng mẫu](../models/benchmarks/evaluation.csv) · [Tổng hợp](../models/benchmarks/evaluation.json).
+**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.473 mảnh, khe nhỏ nhất 1,010000 mm. Đặt ngân sách tìm kiếm 15 giây mỗi mẫu. Tính cả kiểm tra phương án, thời gian trung bình là 10,12 giây, trung vị 10,19 giây, p95 14,87 giây và lâu nhất 15,02 giây. Đề cho phép 120 giây mỗi mẫu. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Bản mới tách các tác vụ Python thành bốn tiến trình thay cho bốn luồng. Thời gian và số bộ có thể thay đổi theo tải máy. [Kết quả từng mẫu](../models/benchmarks/evaluation.csv) · [Tổng hợp](../models/benchmarks/evaluation.json).
 
 **Đóng góp của AI.** XGBoost xếp thứ tự thử giữa cân bằng biên, căn dải theo biên cong và ưu tiên chiều dài. Chọn cấu hình bằng kiểm định chéo 5 phần trên 800 mẫu huấn luyện. Lượt đầu theo mô hình đạt 78,9039%, thấp hơn 0,0277 điểm phần trăm so với dùng cố định cách căn dải theo biên cong. Mô hình chọn đúng hoặc đồng hạng tốt nhất 186/200 lần. Phần cải thiện chủ yếu đến từ cách đặt mảnh và tìm thêm bộ. [Đối chứng 16 đặc trưng](../models/benchmarks/first-pass.json) · [Sáu cấu hình và mô hình đã chọn](../models/benchmarks/metrics.json).
+
+Trong [thử nghiệm 12 cách khởi tạo](../models/benchmarks/portfolio.json), ExtraTrees đạt 78,9370%, cách cố định tốt nhất trên tập huấn luyện đạt 78,9500% trên cùng 200 mẫu. Đây là kết quả lượt đầu. Kết quả Cân bằng ở trên dùng XGBoost và các bước tìm kiếm hình học.
+
+**Kiểm tra hiệu quả trên một mã hàng ngoài 48 mẫu thử.** Ở mẫu `set_000248`, lượt đầu xếp được 9 bộ. Giữ nhiều phương án rồi nén giúp xếp 10 bộ, tăng tỷ lệ dùng vải từ 76,91% lên 85,45%. Số đo khe nhỏ nhất sau khi xuất là 1,030530 mm. Với đơn giả định 90 bộ, khổ vải giữ nguyên và chỉ mua nguyên tấm, cần 9 tấm thay vì 10. Tính riêng từng tấm, phần vải thừa giảm 0,769 m². Mức tiết kiệm khi mua cả đơn còn phụ thuộc cách xưởng sử dụng phần vải còn lại.
 
 **Ví dụ vận hành.** Với mẫu minh họa set_000000, cách hộp bao cho 25 bộ, bám mép vải cho 30 bộ. Đơn 280 bộ cần lần lượt 12 và 10 tấm nếu mua theo tấm nguyên. Theo đơn giá giả định 85.000 đồng/m², chênh lệch là 2 × 9 × 85.000 = 1.530.000 đồng. Với đơn 100 bộ, cả hai phương án cần 4 tấm. Cách tính chưa xét giá trị vải dư có thể thu hồi. Đây là ước tính trên dữ liệu cuộc thi, chưa có đơn hàng thực nghiệm tại xưởng.
 
@@ -80,6 +85,9 @@ So với bản 80,71%, hệ thống xếp thêm **37 bộ**, giảm **12,877 m²
 8. A. Treibergs. [Mixed Area and the Isoperimetric Inequality](https://www.math.utah.edu/~treiberg/MixedAreaSlides.pdf#page=20). University of Utah.
 9. Dong C. Liu và Jorge Nocedal (1989). [On the Limited Memory BFGS Method for Large Scale Optimization](https://doi.org/10.1007/BF01589116). Mathematical Programming.
 
+10. Florian Fontan, [PackingSolver, tìm kiếm trên cây cho hình bất kỳ](https://fontanf.github.io/packingsolver/internals/irregular/tree_search.html).
+11. Lin Xu và cộng sự, [SATzilla, lựa chọn thuật toán theo đầu vào](https://arxiv.org/abs/1111.2249).
+
 ## B5. Kế hoạch và phương pháp nghiên cứu
 
 ### B5.1. Mục tiêu
@@ -96,9 +104,13 @@ Mục tiêu là phát hiện ngay lỗi có thể làm mất điểm một mẫu
 
 Mục tiêu là xếp thêm bộ trong giới hạn thời gian. Chia theo dải ngang và tính biên trái, phải của hình trên cả dải. Với từng độ lệch dọc, tìm độ dịch ngang an toàn cho hai rập quay ngược đầu bằng hiệu biên trên các dải chung. Tính phần đệm bằng cung tròn quanh đỉnh và đoạn song song với cạnh [7]. Khi dịch sang phải, chỉ quét lại các hàng đã duyệt nếu vượt giới hạn của khoảng trống đã tìm. Ưu tiên bám mép vải và căn thẳng rập cùng loại. Dùng chu vi bao lồi và công thức Steiner [8] để tính cận trên có xét khe. Xem [lập luận và kết quả thử từng cách](NGHIEN-CUU.md). Ưu tiên duy trì biên liên tục giữa các dải lân cận. Với những lần thử chưa đủ bộ, dùng diện tích đã đặt để chọn thứ tự cần cải thiện. Thử tháo một vùng rồi xếp thêm trọn một bộ. Với phương án chỉ dài hơn tấm thật tối đa 4,5%, dùng L-BFGS [9] để giảm đồng thời phần thiếu khe và phần vượt mép. Cho các mảnh tự do dịch chuyển và xoay, giữ nguyên mảnh khóa. Kiểm tra lại mọi tọa độ trên tấm gốc. Lưu phương án hợp lệ có số bộ cao nhất. Phương pháp lấy mẫu góc và độ rộng dải có thể bỏ sót nghiệm tối ưu toàn cục.
 
+Để tránh chốt vị trí của một loại rập quá sớm, nhóm áp dụng tìm kiếm theo chùm (beam search) [10]. Mỗi bước xếp đủ số bản sao của một loại cho n + 1 bộ. Với mỗi nhánh, thử năm cách ưu tiên hướng xoay, chiều dài và khoảng trống. Giữ tối đa sáu cách xếp sau mỗi bước, xét chiều dài trung bình trên các dải, chiều dài lớn nhất và độ gồ ghề của biên. Khi đã đủ các loại, ưu tiên sơ đồ ngắn nhất để nén. Lượt này chỉ áp dụng khi không có mảnh khóa.
+
 **Nội dung 3. Chọn chiến lược và đo đóng góp của từng bước**
 
 Mục tiêu là có phương án tốt sớm và định lượng phần đóng góp của mô hình. Dùng hai mô hình hồi quy XGBoost để dự đoán mức chênh lệch so với cân bằng biên. So sánh 16 đặc trưng mô tả hình và số lượng với phương án thêm 6 đặc trưng xếp thử. Kiểm định chéo chọn 16 đặc trưng và 36 cây độ sâu 2 cho mỗi mô hình. Tên tệp chỉ dùng ghép bảng đánh giá. Khi gặp cấu hình ngoài miền huấn luyện, dùng trực tiếp tìm kiếm hình học. Giai đoạn tiếp theo cần tách theo họ hình, cố định cùng ngân sách thời gian cho từng phương án, thử bỏ từng bước ghép và sửa, báo cáo cả chi phí thăm dò và thời gian đạt phương án tốt nhất.
+
+Nhóm cũng so sánh cách chọn thuật toán theo từng đầu vào [11] với cách cố định. Dùng 800 mẫu để học từ 9.600 lượt dựng trên 12 tổ hợp độ rộng dải và cách đặt. Ba mô hình ExtraTrees, Random Forest và XGBoost cùng dự đoán chênh lệch tỷ lệ dùng vải. Chỉ đo mô hình thắng kiểm định chéo và phương án cố định trên 200 tệp còn lại. Phép đo này dành riêng cho lượt đầu.
 
 **Nội dung 4. Xây dựng công cụ cho kỹ thuật viên và đối chiếu thực tế**
 
