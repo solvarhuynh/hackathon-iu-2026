@@ -41,10 +41,14 @@ function stop(code) {
 process.on("SIGTERM", () => stop(0));
 process.on("SIGHUP", () => stop(0));
 process.on("SIGINT", () => stop(0));
-async function portFree(port) {
-  await new Promise((ok, fail) => {
+async function portFree(port, allowFallback = false) {
+  return new Promise((ok, fail) => {
     const server = createServer();
-    server.once("error", () =>
+    server.once("error", (error) => {
+      if (allowFallback && error.code === "EADDRINUSE") {
+        ok(portFree(0));
+        return;
+      }
       fail(
         new Error(
           "Cổng " +
@@ -52,9 +56,12 @@ async function portFree(port) {
             " đang được sử dụng. Kiểm tra dịch vụ tại http://127.0.0.1:" +
             port,
         ),
-      ),
-    );
-    server.listen(port, "127.0.0.1", () => server.close(ok));
+      );
+    });
+    server.listen(port, "127.0.0.1", () => {
+      const available = server.address().port;
+      server.close(() => ok(available));
+    });
   });
 }
 mkdirSync(".cache", { recursive: true });
@@ -73,9 +80,16 @@ if (action === "--test" || action === "--ui-test") setup.push("--group", "qa");
 if (!existsSync(py) || action !== "--solve") run("uv", setup);
 if (
   !existsSync(exe) ||
-  ["engine/nest.cpp", "engine/compact.hpp"].some(
-    (source) => statSync(exe).mtimeMs < statSync(source).mtimeMs,
-  )
+  [
+    "engine/nest.cpp",
+    "engine/compact.hpp",
+    "engine/separate.hpp",
+    "engine/ranked.hpp",
+    "engine/relocate.hpp",
+    "engine/columns.hpp",
+    "engine/alns.hpp",
+    "engine/weave.hpp",
+  ].some((source) => statSync(exe).mtimeMs < statSync(source).mtimeMs)
 ) {
   const tmp = exe + "-" + process.pid;
   run("c++", [
@@ -89,6 +103,36 @@ if (
     tmp,
   ]);
   renameSync(tmp, exe);
+}
+if (
+  ["--mobile", "--bundle", "--sample"].includes(action) ||
+  (action === "--demo" && existsSync("data/iu/train/set_000000.json"))
+) {
+  if (action !== "--sample" && !existsSync("mobile/node_modules/.bin/expo"))
+    run("npm", ["ci", "--prefix", "mobile", "--no-audit", "--no-fund"]);
+  if (
+    existsSync("data/iu/train/set_000000.json") &&
+    (!existsSync("mobile/assets/practice.json") ||
+      [
+        exe,
+        "scripts/mobile_sample.py",
+        "engine/core.py",
+        "engine/geometry.py",
+        "engine/predict.py",
+        "models/policy.json",
+        "data/iu/train/set_000000.json",
+      ].some(
+        (source) =>
+          statSync(source).mtimeMs >
+          statSync("mobile/assets/practice.json").mtimeMs,
+      ))
+  )
+    run(py, ["-m", "scripts.mobile_sample"]);
+  if (action === "--sample") process.exit(0);
+  if (action === "--mobile") {
+    run("npm", ["--prefix", "mobile", "run", "metro", "--", ...args.slice(1)]);
+    process.exit(0);
+  }
 }
 if (["--solve", "--train", "--evaluate", "--portfolio"].includes(action)) {
   run(py, [
@@ -106,15 +150,43 @@ if (["--solve", "--train", "--evaluate", "--portfolio"].includes(action)) {
   if (!existsSync("node_modules/.bin/vite"))
     run("npm", ["ci", "--no-audit", "--no-fund"]);
   if (action !== "--dev") run("npm", ["run", "build"]);
+  if (
+    action === "--bundle" ||
+    (action === "--demo" && existsSync("mobile/assets/practice.json"))
+  ) {
+    run("npm", ["--prefix", "mobile", "run", "typecheck"]);
+    run("npm", ["--prefix", "mobile", "test"]);
+    run("npm", ["--prefix", "mobile", "run", "bundle"]);
+    if (action === "--bundle") process.exit(0);
+  }
   if (action === "--test") {
-    run(".venv/bin/ruff", ["check", "engine", "tests"]);
+    run(".venv/bin/ruff", ["check", "engine", "tests", "deploy"]);
     run(py, ["-m", "pytest", "-q"]);
-  } else if (action === "--ui-test") run(py, ["tests/browser.py"]);
-  else {
-    const port = Number(process.env.SEAMNEST_PORT || 8786);
-    if (action === "--dev" && port !== 8786)
+  } else {
+    // Explicit research settings must keep their original schedules.
+    if (
+      !["COLUMNS", "RELOCATE", "RANK", "BIAXIAL", "EXTRA_BEAM", "SETTLE"].some(
+        (flag) => process.env["SEAMNEST_" + flag] !== undefined,
+      )
+    )
+      process.env.SEAMNEST_MIXED ??= "1";
+    if (process.env.SEAMNEST_MIXED === "1") {
+      process.env.SEAMNEST_SPAN ??= "1";
+      process.env.SEAMNEST_ALNS ??= "1";
+      process.env.SEAMNEST_ADAPTIVE ??= "1";
+      process.env.SEAMNEST_SPRINT ??= "1";
+    }
+    if (action === "--ui-test") {
+      run(py, ["tests/browser.py"]);
+      process.exit(0);
+    }
+    const preferred = Number(process.env.SEAMNEST_PORT || 8786);
+    if (action === "--dev" && preferred !== 8786)
       throw Error("Chế độ dev dùng cổng 8786.");
-    await portFree(port);
+    const port = await portFree(
+      preferred,
+      action === "--demo" && !process.env.SEAMNEST_PORT,
+    );
     if (action === "--dev") await portFree(5186);
     serve(py, [
       "-m",

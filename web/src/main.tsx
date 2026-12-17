@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   fmt,
   link,
   download,
@@ -50,6 +51,7 @@ import {
 } from "./domain";
 import { pages, Sidebar } from "./Sidebar";
 import { Board } from "./Board";
+import { Dispatch } from "./Dispatch";
 import {
   Metrics,
   Compare,
@@ -81,6 +83,7 @@ function App() {
     [plan, setPlan] = useState<Placement[] | null>(null),
     [locks, setLocks] = useState<number[]>([]),
     [focus, setFocus] = useState(false),
+    [reportTarget, inspect] = useState<{ index: number } | null>(null),
     [highlight, setHighlight] = useState(""),
     [message, setMessage] = useState(""),
     [offline, setOffline] = useState(false),
@@ -165,24 +168,47 @@ function App() {
       histories().catch(() => {});
     }
   }
-  async function sample(key: string, settings: Config = cfg) {
+  async function boot() {
     setLoading(true);
     try {
-      const data = await api<Input>("sample/" + key);
-      await launch({ name: key + ".json", data }, settings);
-    } catch (e) {
-      notify(errorText(e));
-      setLoading(false);
-    }
-  }
-  async function boot() {
-    try {
-      const [out, rows] = await Promise.all([api<Info>("info"), histories()]);
+      const { recent, example, ...out } = await api<
+        Info & { recent?: RecordRow[]; example?: Input }
+      >("info?startup=true");
       setInfo(out);
       setOffline(false);
-      if (rows.length) await open(rows[0].id);
-      else if (out.samples.length) await sample(out.samples[0], initial);
-      else setLoading(false);
+      const rows = recent ?? (await api<RecordRow[]>("jobs"));
+      setHistory(rows);
+      // A shared link may only select a public input. Never share a job,
+      // a ticket or a saved solution. Refresh resumes the new job as usual.
+      const url = new URL(window.location.href);
+      const requested = url.searchParams.has("sample");
+      const id = url.searchParams.get("sample") ?? "";
+      const key = /^\d{1,6}$/.test(id) ? "set_" + id.padStart(6, "0") : "";
+      const active = rows.find((row) => row.status === "running");
+      if (requested) {
+        url.searchParams.delete("sample");
+        window.history.replaceState(window.history.state, "", url);
+      }
+      if (active) {
+        await open(active.id);
+        if (key && active.name !== key + ".json")
+          notify("Đang tối ưu mẫu khác. Hãy mở lại liên kết khi chạy xong.");
+      } else if (key && out.samples.includes(key)) {
+        const data =
+          key === out.samples[0] && example
+            ? example
+            : await api<Input>("sample/" + key);
+        await launch({ name: key + ".json", data }, initial);
+      } else if (requested) {
+        setLoading(false);
+        go(2);
+        notify("Không tìm thấy mẫu trong thư viện.");
+      } else if (rows.length) await open(rows[0].id);
+      else if (out.samples.length) {
+        const key = out.samples[0];
+        const data = example ?? (await api<Input>("sample/" + key));
+        await launch({ name: key + ".json", data }, initial);
+      } else setLoading(false);
     } catch (e) {
       setOffline(true);
       setLoading(false);
@@ -233,26 +259,34 @@ function App() {
         setOffline(false);
         if (data.status !== "running") {
           setStopping(false);
-          void histories();
+          histories().catch((e) => notify(errorText(e)));
           if (data.error) notify(data.error);
           return;
         }
-      } catch {
+      } catch (e) {
+        if (!gone && e instanceof ApiError && [401, 404].includes(e.status)) {
+          setJob((current) => current && { ...current, status: "interrupted" });
+          setStopping(false);
+          setLocks([]);
+          notify("Phiên chạy đã kết thúc. Chọn Tối ưu để chạy lại.");
+          return;
+        }
         if (!gone) setOffline(true);
       }
-      if (!gone) timer = window.setTimeout(poll, 400);
+      if (!gone) timer = window.setTimeout(poll, info.hosted ? 950 : 400);
     }
     timer = window.setTimeout(poll, 250);
     return () => {
       gone = true;
       clearTimeout(timer);
     };
-  }, [job?.id, active, revision]);
+  }, [job?.id, active, revision, info.hosted]);
   useEffect(() => {
     if (page === 6) histories().catch((e) => notify(errorText(e)));
   }, [page, active]);
   // Clear stale positions before painting a different result or allowing a lock.
   useLayoutEffect(() => {
+    inspect(null);
     if (!job || index < 0 || !view) {
       setPlan(null);
       return;
@@ -395,6 +429,7 @@ function App() {
             if (a.length) setVariant(index);
           }}
           focus={focus ? view.closest : []}
+          reportTarget={reportTarget}
           highlight={highlight}
           onHighlight={(s) => {
             setHighlight(s);
@@ -418,6 +453,21 @@ function App() {
           Khoảng cách nhỏ nhất{" "}
           <b>{view.minGap === null ? "—" : fmt(view.minGap, 3) + " mm"}</b>
         </button>
+        {info.mobile && !busy && plan && view.n > 0 && view.valid && (
+          <Dispatch
+            key={job.id + ":" + index}
+            job={job.id}
+            index={index}
+            inspect={(i) => {
+              if (!plan[i]) return;
+              setFocus(false);
+              setHighlight("");
+              inspect({ index: i });
+              go(1);
+            }}
+            notify={notify}
+          />
+        )}
         {page === 1 && view.pairs > 0 && <span>{view.pairs} cặp ghép</span>}
         {page === 1 && view.filled > 0 && (
           <span>{view.filled} lần lấp chỗ trống</span>
@@ -493,7 +543,20 @@ function App() {
           <div className="actions">
             {openButton}
             {canExport ? (
-              <a className="btn export" href={link(job!, index)} download>
+              <a
+                className="btn export"
+                href={link(job!, index)}
+                download
+                onClick={(event) => {
+                  if (!info.hosted || !plan) return;
+                  // A completed diagram stays downloadable even after scale-down.
+                  event.preventDefault();
+                  download(
+                    "seamnest-" + job!.id.slice(0, 8) + "-" + index + ".json",
+                    JSON.stringify({ placements: plan }),
+                  );
+                }}
+              >
                 <Download />
                 Xuất JSON
               </a>
@@ -559,9 +622,20 @@ function App() {
                 </span>
                 <select
                   aria-label="Chế độ tối ưu"
-                  value={cfg.quality}
+                  value={
+                    info.mixed &&
+                    cfg.quality === "auto" &&
+                    cfg.gap === 1 &&
+                    cfg.seconds === 110
+                      ? "contest"
+                      : cfg.quality
+                  }
                   disabled={busy}
                   onChange={(e) => {
+                    if (e.target.value === "contest") {
+                      setConfig({ quality: "auto", gap: 1, seconds: 110 });
+                      return;
+                    }
                     const quality = e.target.value as Quality;
                     setConfig({
                       ...cfg,
@@ -577,6 +651,7 @@ function App() {
                       {a}
                     </option>
                   ))}
+                  {info.mixed && <option value="contest">Thi đấu</option>}
                 </select>
               </label>
               <label>
@@ -610,7 +685,7 @@ function App() {
                     setConfig({ ...cfg, seconds: +e.target.value })
                   }
                 >
-                  {[5, 15, 30, 60, 90, 110].map((t) => (
+                  {[5, 15, 30, 45, 60, 90, 110].map((t) => (
                     <option key={t} value={t}>
                       {t} giây
                     </option>
@@ -753,7 +828,7 @@ function App() {
               info={info}
               load={(data, name) => launch({ data, name })}
               locked={busy}
-              fail={notify}
+              notify={notify}
             />
           )}
           {page === 3 && job && view && (
@@ -774,6 +849,7 @@ function App() {
           {page === 6 && (
             <History
               rows={history}
+              hosted={!!info.hosted}
               open={(id) => {
                 if (active && job?.id !== id)
                   notify("Hãy dừng lượt hiện tại trước khi đổi sơ đồ.");

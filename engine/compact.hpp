@@ -69,6 +69,7 @@ struct Squeeze {
   vector<Body> v;
   vector<Contact> constraints;
   int locked;
+  bool spin = true;
   double width, len, clearance, margin;
   double violation = 0, total = 0;
   double weight = 0;
@@ -159,7 +160,8 @@ struct Squeeze {
   }
   // Recompute the contacts at the actual rotated poses. A sweep over the
   // x intervals avoids generating a dense all-pairs constraint matrix.
-  bool linearize(double pad) {
+  template<class ContactFn>
+  bool sweep(double pad, ContactFn contactFn) {
     constraints.clear();
     violation = total = 0;
     vector<int> indices;
@@ -190,13 +192,18 @@ struct Squeeze {
           break;
         if (v[j].low.y > v[i].high.y + pad || v[i].low.y > v[j].high.y + pad)
           continue;
-        contact(i, j, pad);
-        contact(j, i, pad);
+        contactFn(i, j, pad);
+        contactFn(j, i, pad);
         if (constraints.size() > 500000)
           return false;
       }
     }
     return true;
+  }
+  bool linearize(double pad) {
+    return sweep(pad, [this](int i, int j, double range) {
+      contact(i, j, range);
+    });
   }
   // Squared positive parts of the linearized penetration depths. The gradient
   // is for half this sum. A soft penalty on large motions fades at full size.
@@ -226,16 +233,22 @@ struct Squeeze {
         g[j] += weight * t;
         val += weight * t * t;
       }
+    // A translation-only pass keeps the sampled orientation of every piece.
+    if (!spin)
+      for (size_t i = locked; i < v.size(); i++)
+        g[3 * i + 2] = 0;
     fill(g.begin(), g.begin() + 3 * locked, 0.);
     return val;
   }
   // Limited-memory BFGS, with backtracking on the current contact model.
   // The first 3*locked coordinates have zero gradient and never move.
-  void descend(int steps, double strain) {
+  void descend(int steps, double strain, double strainY = 0) {
     int size = 3 * v.size();
     Vec u(size), g(size), trial(size), gt(size), dir(size);
-    for (int i = locked; i < (int)v.size(); i++)
+    for (int i = locked; i < (int)v.size(); i++) {
       u[3 * i] = -strain * v[i].c.x;
+      u[3 * i + 1] = -strainY * v[i].c.y;
+    }
     ref = u;
     double val = energy(u, g);
     constexpr int M = 7;
@@ -289,7 +302,8 @@ struct Squeeze {
     }
     for (int i = locked; i < int(v.size()); i++) {
       v[i].c = v[i].c + Vector2{u[3 * i], u[3 * i + 1]};
-      v[i].a += u[3 * i + 2] / v[i].scale;
+      if (spin)
+        v[i].a += u[3 * i + 2] / v[i].scale;
     }
   }
 };
@@ -297,15 +311,53 @@ struct Squeeze {
 // below are only for the termination tolerance of the nonlinear iteration.
 // Vertex distances alone can miss intersecting edges. As with all other
 // passes, geometry.check must approve the complete exported layout.
-bool squeeze(const vector<Shape> &shapes, Layout &layout, int locks,
-             bool fine) {
-  const double goal = L - 2 * R;
+// A negative goal keeps the sheet length. A partial construction passes a
+// longer goal so the pass only has to shorten the current front.
+bool relax(const vector<Shape> &shapes, Layout &layout, int locks, bool fine,
+           double goal = -1, bool turn = true, int steps = -1,
+           bool verify = false, double fitWidth = -1
+#ifdef SEAMNEST_RESEARCH
+           , vector<Contact> *jam = nullptr
+#endif
+           ) {
+  if (goal < 0)
+    goal = L - 2 * R;
   double length = layout.used - 2 * R;
-  if (length <= goal)
+  // A short layout can still overhang the temporary sheet across its width.
+  // Measure the actual outline, including radii, before any early return.
+  const double finalWidth = fitWidth > 0 ? fitWidth : W - 2 * R;
+  double height = finalWidth;
+  if (fitWidth > 0) {
+    for (auto p : layout.poses) {
+      if (expired())
+        return false;
+      Body body(shapes[p.id], p);
+      body.position();
+      height = max(height, body.high.y);
+    }
+    length = max(goal, length);
+  }
+  if (length <= goal && height <= finalWidth && verify) {
+    // A layout that already fits still has to pass the exact contact model.
+    Squeeze a;
+    a.locked = locks;
+    a.spin = turn;
+    a.width = finalWidth;
+    a.clearance = 2 * R + .025;
+    a.margin = .035;
+    a.len = goal;
+    a.v.reserve(layout.poses.size());
+    for (auto p : layout.poses)
+      a.v.emplace_back(shapes[p.id], p);
+    if (!a.linearize(a.clearance + 1.))
+      return false;
+    return a.violation < .02 && !a.crosses();
+  }
+  if (length <= goal && height <= finalWidth)
     return true;
   Squeeze a;
   a.locked = locks;
-  a.width = W - 2 * R;
+  a.spin = turn;
   a.clearance = 2 * R + .025;
   a.margin = .035;
   a.v.reserve(layout.poses.size());
@@ -315,9 +367,11 @@ bool squeeze(const vector<Shape> &shapes, Layout &layout, int locks,
   int stalled = 0;
   for (int i = 0; i < 50 && !expired(); i++) {
     a.len = max(goal, length * (fine ? .995 : .993));
+    a.width = max(finalWidth, height * .990);
+    const bool atTarget = a.len == goal && a.width == finalWidth;
     if (!a.linearize(max(a.clearance + 1., i < 2 ? 20. : 10.)))
       return false;
-    if (a.len == goal && a.violation < .02) {
+    if (atTarget && a.violation < .02) {
       if (a.crosses())
         return false;
       layout.used = 0;
@@ -331,8 +385,12 @@ bool squeeze(const vector<Shape> &shapes, Layout &layout, int locks,
       }
       return true;
     }
-    if (a.len == goal) {
+    if (atTarget) {
       if (a.total < bestLoss * .95) {
+#ifdef SEAMNEST_RESEARCH
+        if (jam)
+          *jam = a.constraints;
+#endif
         bestLoss = a.total;
         stalled = 0;
       } else
@@ -341,10 +399,16 @@ bool squeeze(const vector<Shape> &shapes, Layout &layout, int locks,
       if (stalled >= (fine ? 8 : 5) || (a.total > 1100 && length == goal))
         break;
     }
-    a.weight = length > goal ? .003 : 0;
-    a.descend(fine ? 130 : 110, 1 - a.len / length);
+    a.weight = (length > goal || height > finalWidth) ? .003 : 0;
+    a.descend(steps < 0 ? (fine ? 130 : 110) : steps,
+              1 - a.len / length, 1 - a.width / height);
+    height = a.width;
     length = a.len;
   }
   return false;
+}
+bool squeeze(const vector<Shape> &shapes, Layout &layout, int locks,
+             bool fine) {
+  return relax(shapes, layout, locks, fine);
 }
 } // namespace compaction

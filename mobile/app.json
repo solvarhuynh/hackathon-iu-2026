@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "SeamNest",
+    "slug": "seamnest",
+    "version": "1.0.0",
+    "scheme": "seamnest",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.shipcode.seamnest",
+      "infoPlist": { "CADisableMinimumFrameDurationOnPhone": true }
+    },
+    "android": {
+      "package": "vn.shipcode.seamnest",
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/shipcode.png"
+    },
+    "icon": "./assets/shipcode.png",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép SeamNest quét mã trên phiếu cắt.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

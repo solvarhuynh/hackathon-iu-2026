@@ -1,6 +1,6 @@
 # Thuyết minh đề tài tham gia vòng loại IT Hackathon 2026
 
-_Bản dự thảo theo Mẫu S1 · Trường Đại học Quốc tế, ĐHQG-HCM · 16/12/2026_
+_Bản dự thảo theo Mẫu S1 · Trường Đại học Quốc tế, ĐHQG-HCM_
 
 ## A1. Tên nhóm
 
@@ -10,11 +10,11 @@ ShipCODE
 
 **Tiếng Việt**
 
-SeamNest - Tối ưu số bộ rập hoàn chỉnh trên một tấm vải bằng học máy và tìm kiếm hình học
+SeamNest - Nền tảng thông minh tối ưu hóa sơ đồ cắt vải và quản lý tiến độ tại xưởng may
 
 **English**
 
-SeamNest - Maximizing Complete Garment Sets per Fabric Sheet Using Machine Learning and Geometric Search
+SeamNest - An Intelligent Platform for Optimizing Fabric Cutting Layouts and Tracking Shop Floor Progress
 
 ## A3. Nhóm trưởng và A5. Thành viên
 
@@ -53,15 +53,13 @@ Nhóm dùng 1.000 tệp huấn luyện công khai [6]. Qua kiểm đếm có 11.
 | Tốt nhất trong ba cách khởi tạo mới | 3.662 | 79,17% | 374,925 m² |
 | [Trước khi nén](../models/benchmarks/before-compaction.csv) | 3.732 | 80,71% | 347,298 m² |
 | [Sau khi nén](../models/benchmarks/before-beam.csv) | 3.769 | 81,42% | 334,421 m² |
-| **Cân bằng, bản hiện tại** | **3.778** | **81,71%** | **329,306 m²** |
+| [Cân bằng 15 giây](../models/benchmarks/balanced-15.csv) | 3.833 | 82,98% | 306,428 m² |
+| [ALNS 110 giây](ALNS.md) | 3.869 | 83,65% | 294,303 m² |
+| [Thi đấu 110 giây](LICH-THI-DAU.md) | 3.873 | 83,7274% | 292,9064 m² |
 
-So với bản 81,42%, nhóm xếp thêm **9 bộ** và giảm tổng WA **5,115 m²** (1,53%). Có 11 mẫu tăng số bộ, 187 mẫu giữ nguyên và 2 mẫu giảm. Mỗi bộ có diện tích khác nhau tùy mã hàng.
+So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 4 bộ, giảm 1,3966 m² vải thừa và tăng 0,0776 điểm phần trăm. Thời gian giải trung bình tăng từ 42,17 lên 56,55 giây mỗi mẫu. Các lượt sau khi hoàn tất ALNS và thử thứ tự cột trực tiếp xếp thêm 2 bộ, tương ứng 0,5027 m².
 
-**Mốc 90%.** Có 1/200 mẫu đạt ít nhất 90%. Cận trên trung bình 95,92% chỉ là giới hạn lý thuyết. Để đạt trung bình 90% còn phải tiết kiệm 149,306 m² trên 200 tấm.
-
-**Phạm vi đo.** Dùng 48 mẫu đầu để thử tham số, đạt 82,14%. Trên 152 mẫu còn lại, tỷ lệ dùng vải từ 81,25% thành 81,57%, tổng WA giảm 4,338 m². Cả 200 mẫu đều thuộc dữ liệu công khai đã dùng so sánh phiên bản. Chưa có điểm trên tập ẩn.
-
-**Kiểm tra hình học.** Cả 200 sơ đồ hợp lệ sau khi ghi và đọc lại JSON. Bộ kiểm tra độc lập bằng NumPy đã đối chiếu 87.473 mảnh, khe nhỏ nhất 1,010000 mm. Đặt ngân sách tìm kiếm 15 giây mỗi mẫu. Tính cả kiểm tra phương án, thời gian trung bình là 10,12 giây, trung vị 10,19 giây, p95 14,87 giây và lâu nhất 15,02 giây. Đề cho phép 120 giây mỗi mẫu. Đo trong hàm giải trên Apple M1 với bốn tác vụ đồng thời. Bản mới tách các tác vụ Python thành bốn tiến trình thay cho bốn luồng. Thời gian và số bộ có thể thay đổi theo tải máy. [Kết quả từng mẫu](../models/benchmarks/evaluation.csv) · [Tổng hợp](../models/benchmarks/evaluation.json).
+Trên 48 mẫu đầu, nhóm xếp được 954 bộ. Khi giữ nguyên cấu hình trên 152 mẫu sau, nhóm xếp được 2.919 bộ. Nhóm đã dùng cả 200 tệp công khai để so sánh nhiều phiên bản và chưa có điểm trên tập ẩn. Để đạt trung bình 85% trên 200 tấm, nhóm còn phải giảm 22,9064 m² vải thừa.
 
 **Đóng góp của AI.** XGBoost xếp thứ tự thử giữa cân bằng biên, căn dải theo biên cong và ưu tiên chiều dài. Chọn cấu hình bằng kiểm định chéo 5 phần trên 800 mẫu huấn luyện. Lượt đầu theo mô hình đạt 78,9039%, thấp hơn 0,0277 điểm phần trăm so với dùng cố định cách căn dải theo biên cong. Mô hình chọn đúng hoặc đồng hạng tốt nhất 186/200 lần. Phần cải thiện chủ yếu đến từ cách đặt mảnh và tìm thêm bộ. [Đối chứng 16 đặc trưng](../models/benchmarks/first-pass.json) · [Sáu cấu hình và mô hình đã chọn](../models/benchmarks/metrics.json).
 
@@ -114,7 +112,9 @@ Nhóm cũng so sánh cách chọn thuật toán theo từng đầu vào [11] v�
 
 **Nội dung 4. Xây dựng công cụ cho kỹ thuật viên và đối chiếu thực tế**
 
-Mục tiêu là giúp kỹ thuật viên đánh giá quyết định mua vải. Website cục bộ hiển thị sơ đồ theo milimét, cặp mảnh gần nhất, số bộ, WA, thời gian, chi phí ước tính và lịch sử. Chọn chi tiết cần giữ rồi xếp lại. Khi có dữ liệu xưởng, so sánh với sơ đồ hiện hành trên cùng mã hàng, khổ vải, hướng sợi và nghiệp vụ xử lý phần dư. Cập nhật kiểm thử bằng công cụ chấm chính thức khi có và bổ sung yêu cầu chung kết sau khi ban tổ chức công bố.
+Mục tiêu là giúp kỹ thuật viên đánh giá quyết định mua vải. Ứng dụng web hiển thị sơ đồ theo milimét, cặp mảnh gần nhất, số bộ, WA, thời gian, chi phí ước tính và lịch sử. Chọn chi tiết cần giữ rồi xếp lại. Khi có dữ liệu xưởng, so sánh với sơ đồ hiện hành trên cùng mã hàng, khổ vải, hướng sợi và nghiệp vụ xử lý phần dư. Cập nhật kiểm thử bằng công cụ chấm chính thức khi có và bổ sung yêu cầu chung kết sau khi ban tổ chức công bố.
+
+Nhóm dùng C++17 để tìm vị trí các mảnh, Python và Shapely để kiểm tra hình học. Giao diện web React và TypeScript kết nối với FastAPI trên Modal. Ứng dụng React Native và Expo nhận phiếu qua mã QR, hiển thị đúng sơ đồ đã chọn và đồng bộ tiến độ với máy tính.
 
 ## B6. Sản phẩm của đề tài
 
@@ -127,7 +127,7 @@ Mục tiêu là giúp kỹ thuật viên đánh giá quyết định mua vải. 
 
 ## Ghi chú cho nhóm khi hoàn thiện hồ sơ
 
-**Khai báo AI dự kiến.** Nhóm sử dụng OpenAI Codex để hỗ trợ đọc đề, tra cứu nghiên cứu, đề xuất thuật toán, tạo mã nguồn C++, Python và TypeScript, tích hợp giao diện, huấn luyện, viết và chạy kiểm thử, phân tích kết quả và soạn dự thảo này. Mô hình chạy bên trong sản phẩm là XGBoost trên CPU cục bộ. Cần cập nhật khai báo theo công việc thực tế của từng thành viên trước khi ký.
+**Khai báo công cụ AI.** Theo Điều 10 của thể lệ, nhóm khai báo tên từng công cụ, phạm vi và mục đích sử dụng theo mẫu của Ban tổ chức. Trước khi ký, các thành viên đối chiếu nội dung khai báo với công việc thực tế, bao gồm cả quá trình chuẩn bị hồ sơ.
 
 **Nguồn và giấy phép.** Thuật toán được triển khai riêng theo các ý tưởng đã trích dẫn ở B4. Dữ liệu và đề do ban tổ chức cung cấp. Logo dùng từ dự án ShipCODE tại UTE. Tham khảo giao diện UTE, AWS TTS và [Climate Lab](https://climatelab-shipcode.vercel.app/). React, React DOM, Motion và FastAPI dùng MIT. Lucide React dùng ISC, Be Vietnam Pro dùng OFL-1.1. Shapely và Uvicorn dùng BSD-3-Clause, XGBoost dùng Apache-2.0. NumPy gồm BSD-3-Clause và các thông báo kèm theo. Kiểm tra tệp giấy phép đi kèm từng phiên bản và các phụ thuộc gián tiếp trước khi phân phối.
 

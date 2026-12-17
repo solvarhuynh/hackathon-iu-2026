@@ -27,15 +27,24 @@ def evaluate(row, save=False):
     beam_started = None
     beam_seconds = 0.0
     beam_sets = 0
+    settle_started = None
+    settle_seconds = 0.0
+    settle_sets = 0
 
     def emit(event, info, plan=None):
         nonlocal first, first_n, best, title, box, attempts, bad
         nonlocal beam_started, beam_seconds, beam_sets
+        nonlocal settle_started, settle_seconds, settle_sets
         if event == "phase" and info["mode"] == 21:
             beam_started = time.monotonic()
+        if event == "phase" and info["mode"] == 22:
+            settle_started = time.monotonic()
         if beam_started is not None and event in ("result", "skip"):
             beam_seconds += time.monotonic() - beam_started
             beam_started = None
+        if settle_started is not None and event in ("result", "skip"):
+            settle_seconds += time.monotonic() - settle_started
+            settle_started = None
         if event == "result":
             attempts += 1
             if first is None:
@@ -48,6 +57,8 @@ def evaluate(row, save=False):
             if info["improved"]:
                 if info["mode"] == 21:
                     beam_sets += info["n"] - max(0, best)
+                if info["mode"] == 22:
+                    settle_sets += info["n"] - max(0, best)
                 best = info["n"]
                 title = info["title"]
         if event == "skip":
@@ -88,6 +99,8 @@ def evaluate(row, save=False):
         rejected=bad,
         beam_sets=beam_sets,
         beam_seconds=round(beam_seconds, 4),
+        settle_sets=settle_sets,
+        settle_seconds=round(settle_seconds, 4),
     )
 
 
@@ -284,8 +297,13 @@ def report_only(d):
             meanSeconds=statistics.mean(float(r["beam_seconds"]) for r in rows),
         )
     report["comparison"] = comparison(rows, baseline)
-    report["target90"] = target_90(rows)
-    # On this fixed-sheet benchmark the score of a complete set is its area.
+    if "settle_sets" in rows[0]:
+        report["settle"] = dict(
+            improved=sum(int(r["settle_sets"]) > 0 for r in rows),
+            extraSets=sum(int(r["settle_sets"]) for r in rows),
+            meanSeconds=statistics.mean(float(r["settle_seconds"]) for r in rows),
+        )
+    report["target90"] = target_90(rows)    # On this fixed-sheet benchmark the score of a complete set is its area.
     report["meanUpperUtil"] = 100 * statistics.mean(
         int(r["upper"]) * float(r["area"]) / 9000000 for r in rows
     )

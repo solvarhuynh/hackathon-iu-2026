@@ -3,6 +3,10 @@
 /data/iu/
 /data/.download-*/
 /.cache/
+# Registration forms and Word's open-document files contain personal details.
+/01 - *.doc*
+/02 - *.doc*
+~$*
 *.zip
 *.log
 .env*
@@ -17,3 +21,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+
+# Expo build outputs and the locally computed practice layout
+/mobile/.expo/
+/mobile/expo-env.d.ts
+/mobile/assets/practice.json

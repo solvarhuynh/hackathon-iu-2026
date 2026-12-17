@@ -15,6 +15,7 @@ import {
   Upload,
   FileCheck2,
   Clock3,
+  Link2,
   Layers3,
   ArrowRight,
   Maximize2,
@@ -89,6 +90,16 @@ export function Metrics({ job, view }: { job: Job; view: Variant }) {
   );
 }
 
+// Compare actual layouts from this run. The aggregate benchmark cannot
+// tell us what happened on an uploaded pattern.
+function beforeGain(job: Job) {
+  const advanced = job.results.findIndex((r) => [32, 33, 34].includes(r.mode));
+  for (let i = advanced - 1; i >= 0; i--) {
+    const r = job.results[i];
+    if (r.improved) return job.results[job.best].n > r.n ? { i, r } : undefined;
+  }
+}
+
 export function Compare({
   job,
   index,
@@ -104,15 +115,20 @@ export function Compare({
 }) {
   const box = job.results.find((r) => r.mode === 0);
   const rows = job.results.map((r, i) => ({ r, i }));
+  const best = job.results[job.best];
+  const gain = beforeGain(job);
   const compact = !wide && rows.length > 5;
   // Keep the reference, the current selection and the winner in view.
   const order = compact
     ? [...rows].sort((a, b) => b.r.n - a.r.n || a.i - b.i)
     : rows;
   const keep = new Set(
-    [job.best, index, job.results.findIndex((r) => r.mode === 0)].filter(
-      (i) => i >= 0,
-    ),
+    [
+      job.best,
+      index,
+      gain?.i ?? -1,
+      job.results.findIndex((r) => r.mode === 0),
+    ].filter((i) => i >= 0),
   );
   for (const { i } of order) {
     if (keep.size >= 5) break;
@@ -173,11 +189,27 @@ export function Compare({
           </button>
         ))}
       </div>
-      {box && (
-        <div className="hint success">
-          <ArrowUp /> {job.results[job.best].n - box.n} bộ so với cách xếp theo
-          khung
+      {gain ? (
+        <div className="hint success layout-gain">
+          <span>
+            {gain.r.n} → {best.n} bộ · Giảm{" "}
+            {fmt((gain.r.WA - best.WA) / 1e6, 3)} m² vải thừa
+          </span>
+          <button
+            className="link"
+            onClick={() => choose(index === gain.i ? -1 : gain.i)}
+          >
+            {index === gain.i ? "Xem bản tốt nhất" : "Xem bản trước"}
+            <ArrowRight />
+          </button>
         </div>
+      ) : (
+        box && (
+          <div className="hint success">
+            <ArrowUp /> {job.results[job.best].n - box.n} bộ so với cách xếp
+            theo khung
+          </div>
+        )
       )}
       {compact && onExpand && (
         <button className="link all-results" onClick={onExpand}>
@@ -231,7 +263,11 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
     () => localStorage.getItem("seam-price") || "",
   );
   const [batch, setBatch] = useState("280");
-  const ref = job.results.find((r) => r.mode === 0);
+  const [comparison, setComparison] = useState<string>();
+  const box = job.results.find((r) => r.mode === 0);
+  const prior = beforeGain(job)?.r;
+  const usePrior = comparison === job.id && !!prior;
+  const ref = usePrior ? prior : box;
   const count = +batch;
   const diff = ref ? (ref.WA - view.WA) / 1e6 : 0;
   const saved =
@@ -245,12 +281,26 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
           <Wallet />
           Hiệu quả sản xuất
         </h2>
-        <span
-          className="chip subtle"
-          title="So với cách xếp theo khung. Tính theo số tấm nguyên, chưa trừ giá trị vải dư."
-        >
-          Ước tính
-        </span>
+        {prior && box ? (
+          <select
+            aria-label="Mốc tính chi phí"
+            title="Ước tính theo số tấm nguyên, chưa trừ giá trị vải dư."
+            value={usePrior ? "prior" : "box"}
+            onChange={(e) =>
+              setComparison(e.target.value === "prior" ? job.id : undefined)
+            }
+          >
+            <option value="box">So với khung · {box.n} bộ</option>
+            <option value="prior">So với bản trước · {prior.n} bộ</option>
+          </select>
+        ) : (
+          <span
+            className="chip subtle"
+            title="So với cách xếp theo khung. Tính theo số tấm nguyên, chưa trừ giá trị vải dư."
+          >
+            Ước tính
+          </span>
+        )}
       </div>
       <div className="fields">
         <label>
@@ -282,8 +332,8 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
       ) : (
         <>
           <div className="kv">
-            <span>Vải thừa giảm trên mỗi tấm</span>
-            <b>{fmt(diff, 3)} m²</b>
+            <span>Vải thừa {diff < 0 ? "tăng" : "giảm"} trên mỗi tấm</span>
+            <b>{fmt(Math.abs(diff), 3)} m²</b>
           </div>
           <div className="kv">
             <span>Chiều dài vải dư cuối tấm</span>
@@ -296,7 +346,11 @@ export function Economics({ job, view }: { job: Job; view: Variant }) {
                 <b>{fmt(saved)} tấm</b>
               </div>
               <div className="benefit">
-                {saved < 0 ? "Chi phí tăng" : "Chi phí giảm"}{" "}
+                {saved < 0
+                  ? "Chi phí tăng"
+                  : saved > 0
+                    ? "Chi phí giảm"
+                    : "Chi phí không đổi"}{" "}
                 <strong>
                   {price && +price >= 0 && +price < 1e12
                     ? fmt(
@@ -361,6 +415,7 @@ export function Pieces({
 export function Performance({ job, info }: { job?: Job | null; info: Info }) {
   const m = info.training;
   const ev = info.evaluation;
+  const contest = info.contest;
   // Earlier jobs index gains by modes 1, 2 and 3.
   const modes = job?.choice.modes ?? [1, 2, 3];
   const target = job
@@ -433,7 +488,7 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         </section>
       </div>
       {m && (
-        <section className="glass panel">
+        <section className="glass panel benchmark-report">
           <div className="title">
             <h2>
               <ChartNoAxesColumn />
@@ -445,21 +500,27 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
             "Một cách cố định",
             "Lượt đầu do AI chọn",
             "Tốt nhất trong ba cách",
-            ...(ev?.comparison ? ["Bản trước"] : []),
-            ...(ev ? ["Cân bằng"] : []),
+            ...(ev?.comparison
+              ? [info.sprint ? "Bản trước · 15 giây" : "Bản trước"]
+              : []),
+            ...(ev ? ["Cân bằng · 15 giây"] : []),
+            ...(contest ? ["Thi đấu · 110 giây"] : []),
           ].map((text, i) => {
             const pct = [
               m.single[m.trainBest - 1],
               m.ai,
               m.best3,
               ...(ev?.comparison ? [ev.comparison.previousMeanUtil] : []),
-              ev?.meanUtil ?? 0,
+              ...(ev ? [ev.meanUtil] : []),
+              ...(contest ? [contest.meanUtil] : []),
             ][i];
             return (
               <div
                 className={
                   "rank benchmark" +
-                  (ev && text === "Cân bằng" ? " winner" : "")
+                  (text.startsWith(contest ? "Thi đấu" : "Cân bằng")
+                    ? " winner"
+                    : "")
                 }
                 key={text}
               >
@@ -479,22 +540,42 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
           </div>
           {ev && (
             <div className="kv">
-              <span>Sơ đồ hợp lệ</span>
+              <span>
+                Cân bằng · {ev.valid}/{ev.count} hợp lệ
+              </span>
               <b>
-                {ev.valid}/{ev.count}
+                {fmt(ev.sets)} bộ · {fmt(ev.totalWA, 2)} m² thừa
               </b>
             </div>
           )}
           {ev?.comparison && (
             <div className="kv">
-              <span>Tổng vải thừa giảm so với bản trước</span>
-              <b>{fmt(ev.comparison.savedWA, 2)} m²</b>
+              <span>So với bản trước · 15 giây</span>
+              <b>
+                +{fmt(ev.comparison.extraSets)} bộ · Giảm{" "}
+                {fmt(ev.comparison.savedWA, 2)} m²
+              </b>
+            </div>
+          )}
+          {contest && (
+            <div className="kv">
+              <span>Thi đấu · {contest.count} mẫu công khai</span>
+              <b>
+                {fmt(contest.sets)} bộ · {fmt(contest.waste, 2)} m² thừa
+              </b>
             </div>
           )}
         </section>
       )}
       <details className="glass panel methodology">
         <summary>Phương pháp và nguồn dữ liệu</summary>
+        {contest && (
+          <p className="note">
+            Nhóm đo trên Apple M1 với khe 1 mm. Chế độ Thi đấu dành tối đa 110
+            giây để thử các cách xếp và tìm thêm bộ hoàn chỉnh. Tải máy có thể
+            ảnh hưởng đến số lượt thử trên web.
+          </p>
+        )}
         {m && (
           <p className="note">
             {m.train} mẫu huấn luyện · {m.holdout} mẫu đánh giá · {m.features}{" "}
@@ -504,8 +585,14 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         )}
         {ev && (
           <p className="note">
-            Chế độ Cân bằng xếp thêm bộ trên {ev.better} mẫu so với ba cách khởi
-            tạo. Thời gian dài nhất {fmt(ev.maxSeconds, 2)} giây.
+            {ev.comparison && (
+              <>
+                So với bản Cân bằng trước, {ev.comparison.improved} mẫu tăng số
+                bộ, {ev.comparison.equal} mẫu giữ nguyên và{" "}
+                {ev.comparison.regressed} mẫu giảm.{" "}
+              </>
+            )}
+            Thời gian dài nhất {fmt(ev.maxSeconds, 2)} giây.
           </p>
         )}
         <p className="note">
@@ -539,16 +626,16 @@ export function Library({
   info,
   load,
   locked,
-  fail,
+  notify,
 }: {
   info: Info;
   load: (data: Input, name: string) => void;
   locked: boolean;
-  fail: (s: string) => void;
+  notify: (s: string) => void;
 }) {
   const [search, setSearch] = useState(""),
-    [name, setName] = useState("set_000000"),
-    [data, setData] = useState<Input>();
+    [selected, setName] = useState(""),
+    [preview, setPreview] = useState<{ name: string; data: Input }>();
   const list = useMemo(
     () =>
       info.samples.filter((v) =>
@@ -556,19 +643,22 @@ export function Library({
       ),
     [info, search],
   );
+  const name = selected || list[0] || "";
+  const data = preview?.name === name ? preview.data : undefined;
   useEffect(() => {
     let active = true;
-    setData(undefined);
     if (name)
       api<Input>("sample/" + name)
         .then((v) => {
-          if (active) setData(v);
+          if (active) setPreview({ name, data: v });
         })
-        .catch((e) => fail(errorText(e)));
+        .catch((e) => {
+          if (active) notify(errorText(e));
+        });
     return () => {
       active = false;
     };
-  }, [name, fail]);
+  }, [name, notify]);
   return (
     <div className="library">
       <section className="glass panel">
@@ -587,13 +677,28 @@ export function Library({
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              const first = info.samples.find((s) =>
-                s.includes(e.target.value.toLowerCase().replace(".json", "")),
-              );
-              setName(first || "");
+              setName("");
             }}
           />
         </label>
+        {!search && info.samples.length > 0 && (
+          <div className="examples" role="group" aria-label="Mẫu minh họa">
+            {["248", "674", "701", "846"].map((id) => {
+              const key = "set_000" + id;
+              return (
+                info.samples.includes(key) && (
+                  <button
+                    key={key}
+                    aria-pressed={key === name}
+                    onClick={() => setName(key)}
+                  >
+                    Mẫu {id}
+                  </button>
+                )
+              );
+            })}
+          </div>
+        )}
         <div className="list">
           {list.map((f) => (
             <button
@@ -616,6 +721,23 @@ export function Library({
               <div className="title">
                 <h2>{name}.json</h2>
                 <div className="tools">
+                  <button
+                    className="icon"
+                    aria-label="Sao chép liên kết mẫu"
+                    title="Sao chép liên kết mẫu"
+                    onClick={async () => {
+                      const url = new URL("/", window.location.origin);
+                      url.searchParams.set("sample", name.slice(4));
+                      try {
+                        await navigator.clipboard.writeText(url.href);
+                        notify("Đã sao chép liên kết mẫu.");
+                      } catch {
+                        notify("Trình duyệt chưa cho phép sao chép.");
+                      }
+                    }}
+                  >
+                    <Link2 />
+                  </button>
                   <button
                     className="btn"
                     onClick={() =>
@@ -649,10 +771,12 @@ export function Library({
 }
 export function History({
   rows,
+  hosted,
   open,
   remove,
 }: {
   rows: RecordRow[];
+  hosted: boolean;
   open: (id: string) => void;
   remove: (id: string) => void;
 }) {
@@ -665,6 +789,12 @@ export function History({
         </h2>
         <span className="chip">{rows.length} lượt</span>
       </div>
+      {hosted && (
+        <p className="note">
+          Lịch sử chỉ lưu tạm cho trình duyệt này. Hãy xuất JSON trước khi kết
+          thúc demo.
+        </p>
+      )}
       <div className="tablebox">
         <table>
           <thead>
@@ -688,7 +818,10 @@ export function History({
                   </button>
                 </td>
                 <td>{date(r.created)}</td>
-                <td>{qualities[r.quality]}</td>
+                <td>
+                  {r.contest ? "Thi đấu" : qualities[r.quality]}
+                  {r.seconds && ` · ${r.seconds} giây`}
+                </td>
                 <td>{r.result?.n ?? "—"}</td>
                 <td>{r.result ? pc(r.result.util) : "—"}</td>
                 <td>{state[r.status]}</td>

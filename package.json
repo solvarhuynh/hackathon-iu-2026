@@ -6,6 +6,8 @@
   "scripts": {
     "build": "tsc --noEmit -p web/tsconfig.json && vite build web",
     "demo": "node scripts/run.mjs",
+    "start": "node scripts/run.mjs",
+    "deploy": "npm run data && npm run bundle && modal deploy deploy/modal_app.py",
     "dev": "node scripts/run.mjs --dev",
     "test": "node scripts/run.mjs --test",
     "data": "node scripts/data.mjs",
@@ -13,12 +15,15 @@
     "portfolio": "node scripts/run.mjs --portfolio",
     "solve": "node scripts/run.mjs --solve",
     "test:ui": "node scripts/run.mjs --ui-test",
-    "evaluate": "node scripts/run.mjs --evaluate"
+    "evaluate": "node scripts/run.mjs --evaluate",
+    "mobile": "node scripts/run.mjs --mobile",
+    "bundle": "node scripts/run.mjs --bundle"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "lucide-react": "^1.92.0",
     "motion": "^15.0.3",
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

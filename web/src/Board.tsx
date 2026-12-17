@@ -52,6 +52,7 @@ type Props = {
   onHighlight?: (id: string) => void;
   editable?: boolean;
   issue?: boolean;
+  reportTarget?: { index: number } | null;
 };
 const Drawing = memo(function Drawing({
   data,
@@ -143,6 +144,7 @@ export function Board({
   highlight,
   onHighlight,
   editable = true,
+  reportTarget,
   issue,
 }: Props) {
   const id = useId(),
@@ -191,6 +193,44 @@ export function Board({
     setSetId(0);
     reset();
   }, [plan]);
+  useEffect(() => {
+    if (!reportTarget) return;
+    const item = plan[reportTarget.index];
+    if (!item) return;
+    // The SVG flips the vertical axis. Clamp the view at the fabric edges.
+    const points = item.vertices ?? (item.center ? [item.center] : []);
+    if (!points.length) return;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const [x, y] of points) {
+      x0 = Math.min(x, x0);
+      x1 = Math.max(x, x1);
+      y0 = Math.min(y, y0);
+      y1 = Math.max(y, y1);
+    }
+    const radius = item.center
+      ? (data.pieces.find((p) => p.id === item.piece_id)?.radius ?? 0)
+      : 0;
+    const z = Math.max(
+      1,
+      Math.min(
+        5,
+        (0.62 * L) / (x1 - x0 + 2 * radius),
+        (0.62 * W) / (y1 - y0 + 2 * radius),
+      ),
+    );
+    const shift = (t: number) =>
+      Math.min((z - 1) / 2, Math.max(-(z - 1) / 2, (0.5 - t) * z));
+    setPlaying(false);
+    setQty(plan.length);
+    setSetId(0);
+    setSelected(reportTarget.index);
+    setZoom(z);
+    setPosition([shift((x0 + x1) / (2 * L)), shift(1 - (y0 + y1) / (2 * W))]);
+    wrap.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [reportTarget, plan, L, W]);
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(
@@ -382,12 +422,21 @@ export function Board({
                 plan,
                 data,
                 locks,
-                focus,
+                focus:
+                  reportTarget &&
+                  !focus.length &&
+                  selected === reportTarget.index
+                    ? [selected]
+                    : focus,
                 qty,
                 setId,
                 selected,
                 highlight,
-                issue,
+                issue:
+                  issue ||
+                  (!!reportTarget &&
+                    selected === reportTarget.index &&
+                    !focus.length),
               }}
               onPick={(j) => {
                 if (!moved.current) setSelected(selected === j ? -1 : j);

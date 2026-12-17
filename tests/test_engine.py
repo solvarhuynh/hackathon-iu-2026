@@ -8,11 +8,14 @@ from copy import deepcopy
 
 import pytest
 from fastapi.testclient import TestClient
+from shapely import Polygon, box
 
 from engine import api
 from engine.core import lattice, rectangle_grid, solve, trial
 from engine.geometry import ROOT, TRAIN, Problem, check, fit, placed
 from engine.predict import recommend
+from scripts.check_tail import rectangle_possible
+from scripts.measure_insert import build_probe, probe
 
 rect = {"id": "R1", "quantity": 2, "vertices": [[0, 0], [60, 0], [60, 80], [0, 80]]}
 disc = {"id": "C1", "quantity": 1, "radius": 50}
@@ -176,7 +179,7 @@ def test_offset_bound():
         assert result["valid"] and result["n"] <= mixed.bound(g)
 
 
-@pytest.mark.parametrize("mode", [*range(8), *range(11, 22)])
+@pytest.mark.parametrize("mode", [*range(8), *range(11, 24)])
 def test_all_modes(mode):
     p = Problem({"L": 920, "W": 420, "pieces": [concave, rect, {**disc, "radius": 18}]})
     plan, meta = trial(p, mode, seconds=5, gap=1.5, rounds=2)
@@ -235,18 +238,90 @@ def test_compaction_rejects_overflow_and_obeys_deadline():
     assert not plan and meta["aborted"]
 
 
+@pytest.mark.parametrize("mode", [21, 23])
 @pytest.mark.parametrize("step", [1.6, 2.2])
-def test_beam_preserves_quantities_and_sheet(step):
+def test_beam_preserves_quantities_and_sheet(step, mode):
     p = Problem({"L": 920, "W": 420, "pieces": [rect, concave, {**disc, "radius": 18}]})
-    plan, meta = trial(p, 21, step=step, gap=2, target=5, rounds=6)
+    plan, meta = trial(p, mode, step=step, gap=2, target=5, rounds=6)
     result = check(p, json.loads(json.dumps(plan)), 2)
     assert result["valid"] and result["n"] == 5 and result["minGap"] >= 2
     assert meta["repairs"] >= 5 * len(p.ps) and meta["used"] <= p.L
     impossible = Problem({"L": 119, "W": 90, "pieces": [rect]})
-    assert not trial(impossible, 21, step=step, target=1)[0]
-    assert not trial(p, 21, step=step, target=p.bound(1) + 1)[0]
-    assert not trial(p, 21, step=step, target=5, pins=plan[:1])[0]
-    assert not trial(p, 21, step=step, target=5, seconds=0)[0]
+    assert not trial(impossible, mode, step=step, target=1)[0]
+    assert not trial(p, mode, step=step, target=p.bound(1) + 1)[0]
+    assert not trial(p, mode, step=step, target=5, pins=plan[:1])[0]
+    assert not trial(p, mode, step=step, target=5, seconds=0)[0]
+
+
+def test_biaxial_rejects_width_only_overflow():
+    # The temporary 101 mm width accepts this piece. No orientation can reduce
+    # its minimum span to 100 mm, even though the length is generous.
+    part = dict(id="a", quantity=1, vertices=[[0, 0], [160, 0], [160, 101], [0, 101]])
+    p = Problem(dict(L=250, W=100, pieces=[part]))
+    assert p.bound(1) >= 1
+    plan, meta = trial(p, 23, step=1.8, target=1)
+    assert not plan and not meta["aborted"]
+
+
+def test_tail_screen_handles_disconnects_and_rotation():
+    # Two disjoint strips leave 8000 mm² free, but no rectangle above 4000.
+    divider = [box(40, 0, 60, 100)]
+    assert not rectangle_possible(100, 100, divider, 5000)
+    assert rectangle_possible(100, 100, divider, 4000)
+    # A tilted 82 x 53 rectangle fits between the opposite corners.
+    corners = [
+        Polygon([(0, 0), (60, 0), (0, 60)]),
+        Polygon([(100, 100), (100, 40), (40, 100)]),
+    ]
+    assert rectangle_possible(100, 100, corners, 82 * 53)
+
+
+@pytest.fixture(scope="module")
+def insert_probe(tmp_path_factory):
+    return build_probe(tmp_path_factory.mktemp("insert"))
+
+
+@pytest.mark.parametrize(
+    "width, over, passes",
+    [(48, -0.0299, 1), (50, 0.0101, 1), (50.8, 0.0261, 0), (54, None, 0)],
+)
+def test_insert_probe_keeps_verified_incumbent(insert_probe, width, over, passes):
+    # Two pieces can only fit side by side. The working gap is 1.01 mm.
+    v = [[0, 0], [width, 0], [width, 15], [0, 15]]
+    piece = dict(id="r", quantity=1, vertices=v)
+    p = Problem(dict(L=100, W=20, pieces=[piece]))
+    incumbent = [dict(piece_id="r", set_id=1, vertices=v)]
+    original = deepcopy(incumbent)
+    result = probe(insert_probe, p, incumbent)
+    assert result["pass_g0"] == passes
+    assert result["attempts"] == 6 and not result["timed_out"]
+    if over is None:
+        assert result["complete"] == 0 and result["over"] is None
+    else:
+        assert result["complete"] == 6 and result["over"] == pytest.approx(over)
+    assert incumbent == original
+    assert check(p, incumbent)["n"] == 1
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_biaxial_opt_in_retains_the_incumbent(monkeypatch, enabled):
+    p = Problem(dict(L=350, W=208, pieces=[rect, concave, disc]))
+    monkeypatch.setenv("SEAMNEST_BIAXIAL", str(int(enabled)))
+    phases = []
+    history = []
+
+    def observe(event, info, plan=None):
+        if event == "phase":
+            phases.append(info["mode"])
+        elif event == "result":
+            history.append(info["n"])
+
+    plan = solve(p, 5, "auto", emit=observe)
+    assert (23 in phases) == enabled
+    if enabled:
+        assert phases[-1] == 23
+    verified = check(p, json.loads(json.dumps(plan)))
+    assert verified["valid"] and verified["n"] == max(history)
 
 
 def test_beam_keeps_alternative_prefixes():
@@ -383,9 +458,22 @@ def test_pinned():
     )
 
 
-def test_cli_rejects_wrong_json_type(tmp_path):
+@pytest.mark.parametrize(
+    "content",
+    [
+        "[]",
+        '{"placements": null}',
+        '{"placements": [], "score": 1}',
+        '{"placements": [], "placements": []}',
+        '{"placements": [{"set_id":1, "set_id":2, "piece_id":"R1", "vertices":[]}]}',
+        json.dumps({"placements": [*sample[:-1], dict(sample[-1], radius=50)]}),
+        json.dumps({"placements": [dict(sample[0], center=[0, 0])]}),
+        '{"placements": [42]}',
+    ],
+)
+def test_cli_rejects_invalid_submission_format(tmp_path, content):
     output = tmp_path / "incorrect.json"
-    output.write_text("[]")
+    output.write_text(content)
     result = subprocess.run(
         [
             sys.executable,
@@ -401,6 +489,22 @@ def test_cli_rejects_wrong_json_type(tmp_path):
     )
     assert result.returncode == 2 and "placements" in result.stderr
     assert not result.stdout and "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_cli_checks_mixed_geometry_after_readback(tmp_path, complete):
+    src, out = tmp_path / "input.json", tmp_path / "result.json"
+    src.write_text(json.dumps(example))
+    out.write_text(json.dumps({"placements": sample if complete else sample[:-1]}))
+    result = subprocess.run(
+        [sys.executable, "-m", "engine.cli", str(src), "--check", str(out)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == (0 if complete else 1)
+    report = json.loads(result.stdout)
+    assert report["valid"] is complete and report["n"] == int(complete)
 
 
 def test_offline_cli():

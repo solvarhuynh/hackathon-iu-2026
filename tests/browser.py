@@ -103,6 +103,11 @@ def exercise(url, tmp):
         expect(p).to_have_title("SeamNest · Xếp mẫu cắt vải")
         expect(p.locator("header h1")).to_have_text("Tổng quan")
         expect(p.get_by_label("Khoảng cách", exact=True)).to_have_value("1")
+        duration = p.get_by_label("Thời gian", exact=True)
+        expect(duration).to_have_value("15")
+        duration.select_option(label="45 giây")
+        expect(duration).to_have_value("45")
+        duration.select_option("15")
         expect(p.locator(".chart")).to_contain_text("Xếp theo khung")
         shot("desktop")
         p.locator(".switch-theme").click()
@@ -204,7 +209,23 @@ def exercise(url, tmp):
         p.emulate_media(reduced_motion="no-preference")
         p.get_by_title("Phóng to", exact=True).click()
         expect(p.locator(".scale")).to_have_text("125%")
+        p.get_by_title("Thu nhỏ", exact=True).click()
+        expect(p.locator(".scale")).to_have_text("100%")
+        p.get_by_title("Phóng to", exact=True).click()
         p.get_by_title("Đặt lại khung nhìn").click()
+        expect(p.locator(".scale")).to_have_text("100%")
+        grid = p.get_by_title("Lưới đo", exact=True)
+        for pressed in ("false", "true"):
+            grid.click()
+            expect(grid).to_have_attribute("aria-pressed", pressed)
+        kinds = p.get_by_label("Lọc theo loại mảnh")
+        choice = kinds.select_option(index=1)
+        assert choice[0]
+        expect(kinds).to_have_value(choice[0])
+        kinds.select_option(index=0)
+        p.get_by_title("Toàn màn hình", exact=True).click()
+        p.get_by_title("Thoát toàn màn hình", exact=True).click()
+        expect(p.locator(".viewer.full")).to_have_count(0)
         p.get_by_title("Toàn màn hình", exact=True).click()
         expect(p.locator(".viewer.full")).to_be_visible()
         p.keyboard.press("Escape")
@@ -258,6 +279,13 @@ def exercise(url, tmp):
         shot("checker")
         nav("Mô hình AI").click()
         expect(p.locator("main")).to_contain_text("XGBoost")
+        if os.getenv("SEAMNEST_SPRINT") == "1":
+            expect(
+                p.locator(".benchmark").filter(has_text="Bản trước · 15 giây")
+            ).to_have_count(1)
+            expect(p.locator(".kv").filter(has_text="Cân bằng")).to_contain_text(
+                "200/200"
+            )
         expect(p.locator(".kv").filter(has_text="Để đạt 90%")).to_contain_text("33 bộ")
         expect(p.get_by_text("Codex", exact=False)).not_to_be_visible()
         starts = p.locator(".benchmark .bar").evaluate_all(
@@ -273,6 +301,12 @@ def exercise(url, tmp):
         check_metrics()
         p.get_by_label("Chế độ tối ưu").select_option("quick")
         p.locator('[data-cut="0"] polygon').click()
+        btn("Tô sáng bộ").click()
+        btn("Xem tất cả").click()
+        btn("Khóa mảnh").click()
+        btn("Mở khóa").click()
+        p.locator(".selected").get_by_role("button", name="Đóng", exact=True).click()
+        p.locator('[data-cut="0"] polygon').click()
         btn("Khóa mảnh").click()
         expect(p.locator(".selected").last).to_contain_text("mảnh đã khóa")
         with p.expect_response(
@@ -283,6 +317,45 @@ def exercise(url, tmp):
         settle()
         expect(p.locator(".selected").last).to_contain_text("1 mảnh đã khóa")
         btn("Mở khóa tất cả").click()
+        if os.getenv("SEAMNEST_SPRINT") == "1":
+            p.get_by_label("Chế độ tối ưu").select_option("auto")
+            nav("Thư viện mẫu").click()
+            btn("Mẫu 701").click()
+            expect(
+                p.locator("main h2").filter(has_text="set_000701.json")
+            ).to_be_visible()
+            p.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+                value: {writeText: async s => { window.copied = s }}
+            })""")
+            btn("Sao chép liên kết mẫu").click()
+            link = p.evaluate("window.copied")
+            assert link == url + "/?sample=000701"
+            p.goto(link)
+            expect(p.locator(".file-select")).to_contain_text("000701")
+            settle()
+            assert p.url == url + "/"
+            stats = p.locator(".stats dd").nth(1)
+            expect(p.locator(".layout-gain")).to_contain_text("17 → 18 bộ")
+            expect(stats).to_contain_text("18")
+            p.get_by_label("Mốc tính chi phí").select_option("prior")
+            p.get_by_label("Đơn hàng (bộ)").fill("280")
+            expect(p.locator(".benefit")).to_contain_text("765.000 đ")
+            assert p.locator(".bar-row").evaluate_all(
+                """rows => rows.every(r => {
+                  const label=r.querySelector("span")
+                  return label.scrollWidth <= label.clientWidth + 1 &&
+                    label.getBoundingClientRect().right <= r.querySelector(".bar").getBoundingClientRect().left
+                })"""
+            )
+            btn("Xem bản trước").click()
+            expect(stats).to_contain_text("17")
+            expect(p.locator(".benefit")).to_contain_text("Chi phí không đổi")
+            settle()
+            btn("Xem bản tốt nhất").click()
+            expect(stats).to_contain_text("18")
+            settle()
+            shot("balanced-701")
+            p.get_by_label("Chế độ tối ưu").select_option("quick")
         nav("Thư viện mẫu").click()
         p.get_by_label("Tìm mẫu").fill("000019")
         expect(p.locator(".list button")).to_have_count(1)
@@ -367,6 +440,17 @@ def exercise(url, tmp):
         expect(p.locator(".strategy")).to_contain_text("Góc vuông")
         assert 0 < p.locator(".cut").count() <= 400
         expect(btn("Chép đầu vào")).to_be_visible()
+        p.evaluate("""() => {
+            Object.defineProperty(navigator, 'clipboard', {value: {
+                writeText: async text => { window.copiedSample = JSON.parse(text) }
+            }})
+        }""")
+        btn("Chép đầu vào").click()
+        assert p.evaluate("window.copiedSample.pieces.length > 0")
+        gap = p.get_by_label("Khoảng cách", exact=True)
+        gap.select_option("1.5")
+        expect(gap).to_have_value("1.5")
+        gap.select_option("1")
         p.set_viewport_size({"width": 320, "height": 720})
         p.wait_for_timeout(450)
         check_width()

@@ -39,6 +39,7 @@ export type Quality = "quick" | "auto" | "deep" | "viewer";
 export type Config = { quality: Quality; seconds: number; gap: number };
 export type Ticket = Config & {
   id: string;
+  contest?: boolean;
   name: string;
   created: number;
   status: "running" | "done" | "failed" | "stopped" | "interrupted";
@@ -61,6 +62,16 @@ export type RecordRow = Ticket & { result: Variant | null };
 export type Info = {
   samples: string[];
   modes: string[];
+  hosted?: boolean;
+  mobile?: boolean;
+  sprint?: boolean;
+  mixed?: boolean;
+  contest?: {
+    count: number;
+    sets: number;
+    meanUtil: number;
+    waste: number;
+  } | null;
   training?: {
     ai: number;
     top1: number;
@@ -75,8 +86,17 @@ export type Info = {
   };
   evaluation?: {
     count: number;
+    sets: number;
+    totalWA: number;
     meanUtil: number;
-    comparison?: { previousMeanUtil: number; savedWA: number };
+    comparison?: {
+      previousMeanUtil: number;
+      savedWA: number;
+      extraSets: number;
+      improved: number;
+      equal: number;
+      regressed: number;
+    };
     valid: number;
     better: number;
     worse: number;
@@ -91,6 +111,7 @@ const strategyNames = new Map([
   ["Căn dải theo biên cong", "Theo đường cong"],
   ["Ép biên cong", "Ghép sát đường cong"],
   ["Nén và xoay đồng thời", "Xoay và xếp sát"],
+  ["Dời mảnh và xếp lại", "Dời mảnh"],
   ["Đọc hình học", "Đang đọc mẫu"],
 ]);
 export function strategyLabel(title = "") {
@@ -158,6 +179,13 @@ export const area = (p: Piece) =>
           0,
         ),
       ) / 2;
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -167,10 +195,14 @@ export async function api<T>(
     method: method ?? (body ? "POST" : "GET"),
     body: body ? JSON.stringify(body) : undefined,
     headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(45000),
   });
+  if (!r.headers.get("content-type")?.includes("application/json"))
+    throw new ApiError(r.status, "Máy chủ đang bận. Vui lòng thử lại.");
   const result = await r.json();
   if (!r.ok)
-    throw Error(
+    throw new ApiError(
+      r.status,
       typeof result.detail === "string"
         ? result.detail
         : "Dữ liệu không hợp lệ. Kiểm tra cấu hình và định dạng JSON.",

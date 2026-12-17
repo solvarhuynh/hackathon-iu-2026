@@ -1,42 +1,47 @@
 {
   "count": 200,
   "valid": 200,
-  "sets": 3778,
-  "meanUtil": 81.70522712434334,
-  "meanSeconds": 10.1189035,
-  "medianSeconds": 10.19095,
-  "p95Seconds": 14.8675,
-  "maxSeconds": 15.0154,
-  "totalWA": 329.30591176182,
+  "sets": 3787,
+  "meanUtil": 81.87891486014456,
+  "meanSeconds": 7.369508,
+  "medianSeconds": 6.964,
+  "p95Seconds": 13.8372,
+  "maxSeconds": 14.9443,
+  "totalWA": 326.179532517398,
   "firstMismatch": 0,
-  "better": 110,
+  "better": 115,
   "worse": 0,
   "rejected": 0,
   "beam": {
-    "improved": 11,
-    "extraSets": 11,
-    "savedWA": 5.622822532195,
-    "meanSeconds": 2.239901
+    "improved": 18,
+    "extraSets": 18,
+    "savedWA": 8.241584598171,
+    "meanSeconds": 1.955878
   },
   "comparison": {
     "count": 200,
     "previousMeanUtil": 81.42104904913505,
-    "meanUtil": 81.70522712434334,
+    "meanUtil": 81.87891486014456,
     "previousMeanSeconds": 4.844603,
     "previousWA": 334.421117115569,
-    "savedWA": 5.1152053537489905,
-    "reductionPercent": 1.5295700815392232,
-    "extraSets": 9,
-    "improved": 11,
-    "equal": 187,
-    "regressed": 2
+    "savedWA": 8.241584598171016,
+    "reductionPercent": 2.4644330684784164,
+    "extraSets": 18,
+    "improved": 18,
+    "equal": 182,
+    "regressed": 0
+  },
+  "settle": {
+    "improved": 0,
+    "extraSets": 0,
+    "meanSeconds": 0.0
   },
   "target90": {
-    "additionalAreaM2": 149.30591176182,
-    "minExtraSets": 262,
-    "minImprovedCases": 101,
-    "meanUtilOneMore": 86.90537070685208,
-    "meanUtilTwoMore": 91.48574404958252
+    "additionalAreaM2": 146.179532517398,
+    "minExtraSets": 255,
+    "minImprovedCases": 99,
+    "meanUtilOneMore": 87.0790584426533,
+    "meanUtilTwoMore": 91.6256737111695
   },
   "meanUpperUtil": 95.91922099385086,
   "atLeast90": 1,
@@ -46,27 +51,27 @@
   "pilot": {
     "count": 48,
     "previousMeanUtil": 81.95962102486574,
-    "meanUtil": 82.13964162056887,
+    "meanUtil": 82.26496457419549,
     "previousMeanSeconds": 4.00689375,
     "previousWA": 77.93443717258,
-    "savedWA": 0.7776889734375061,
-    "reductionPercent": 0.9978759090995574,
-    "extraSets": 1,
-    "improved": 2,
+    "savedWA": 1.3190841331045107,
+    "reductionPercent": 1.692556180502718,
+    "extraSets": 3,
+    "improved": 3,
     "equal": 45,
-    "regressed": 1
+    "regressed": 0
   },
   "outsidePilot": {
     "count": 152,
     "previousMeanUtil": 81.250973688378,
-    "meanUtil": 81.56804359921948,
+    "meanUtil": 81.75700442412847,
     "previousMeanSeconds": 5.1091427631578945,
     "previousWA": 256.486679942989,
-    "savedWA": 4.3375163803114845,
-    "reductionPercent": 1.6911273448101138,
-    "extraSets": 8,
-    "improved": 9,
-    "equal": 142,
-    "regressed": 1
+    "savedWA": 6.922500465066491,
+    "reductionPercent": 2.6989707483465426,
+    "extraSets": 15,
+    "improved": 15,
+    "equal": 137,
+    "regressed": 0
   }
 }

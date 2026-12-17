@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <random>
 #include <vector>
@@ -161,7 +162,7 @@ struct Item {
 struct Layout {
   vector<Pose> poses;
   double used = 0;
-  int n = 0, pairs = 0, filled = 0, repairs = 0;
+  int n = 0, pairs = 0, filled = 0, repairs = 0, mixed = 0;
 };
 struct Row {
   double end = 0, widest = 0;
@@ -194,6 +195,7 @@ struct Row {
   }
 };
 #include "compact.hpp"
+#include "separate.hpp"
 
 // A directional no-fit boundary. For a fixed strip offset, the largest
 // right-minus-left difference is the first safe displacement from the right.
@@ -242,6 +244,13 @@ struct Policy {
   double cavity = 135., width = .66, join = .25;
   int bias = 0;
 };
+// Local continuous repair while a construction is still growing. After a
+// batch, the pieces near the front may translate and rotate; everything
+// behind them stays frozen. every == 0 disables the pass.
+struct Settle {
+  int every = 0;
+  double window = 600., delta = .006;
+};
 struct Solver {
   vector<Shape> shapes;
   vector<vector<Item>> singles, pairs;
@@ -249,6 +258,8 @@ struct Solver {
   vector<Pose> locked, warm;
   int mode;
   bool fill, paired, targetOnly = false;
+  double over = 0;
+  Settle settle;
   void prepare() {
     paired = (mode == 3 || mode == 5 || mode == 16);
     fill = mode >= 4 || !locked.empty();
@@ -277,6 +288,12 @@ struct Solver {
           angles.push_back(s.angle - delta);
         }
       }
+#ifdef SEAMNEST_RESEARCH
+      if (probe == 27 && !s.radius && s.area > .001 * L * W) {
+        angles.push_back(s.angle + .04);
+        angles.push_back(s.angle - .04);
+      }
+#endif
       for (double a : angles) {
         for (int j = 0; j < (s.radius ? 1 : 2); j++) {
           int start = singles[i].size();
@@ -309,13 +326,83 @@ struct Solver {
     vector<int> starts, ends;
     double rank = 0;
   };
+  // Pull the pieces near the front toward the left while the rest of the
+  // layout is frozen. The contact model and acceptance rules are the ones
+  // that squeeze a finished trial, so only verified states are kept.
+  bool settleFront(Layout &ans, vector<Row> &rows, size_t pinned) {
+    if (!settle.every || expired())
+      return false;
+    const double front = ans.used;
+    if (front <= 2 * R)
+      return false;
+    vector<Pose> kept, moved;
+    vector<size_t> from;
+    for (size_t i = 0; i < ans.poses.size(); i++) {
+      const Pose &b = ans.poses[i];
+      bool loose = i >= pinned;
+      if (loose) {
+        Profile base(b.id, shapes[b.id], b.a, false);
+        if (!base.size())
+          return false;
+        loose = b.x + R - base.x + base.w >= front - settle.window;
+      }
+      if (loose) {
+        from.push_back(i);
+        moved.push_back(b);
+      } else
+        kept.push_back(b);
+    }
+    if (moved.size() < 2)
+      return false;
+    const double goal = front * (1 - settle.delta) - 2 * R;
+    if (goal <= 0)
+      return false;
+    Layout tmp;
+    tmp.n = ans.n;
+    tmp.used = ans.used;
+    tmp.poses = kept;
+    tmp.poses.insert(tmp.poses.end(), moved.begin(), moved.end());
+    if (!compaction::relax(shapes, tmp, kept.size(), dy < 1.4, goal))
+      return false;
+    if (tmp.used >= front - 1e-6)
+      return false;
+    vector<Pose> next = ans.poses;
+    for (size_t j = 0; j < moved.size(); j++)
+      next[from[j]] = tmp.poses[kept.size() + j];
+    vector<Row> fresh(H);
+    for (const Pose &b : next) {
+      const Shape &s = shapes[b.id];
+      Profile base(b.id, s, b.a, false);
+      if (!base.size())
+        return false;
+      double x = b.x + R - base.x, y = b.y + R - base.y;
+      int row = max(0, int(floor(y / dy)));
+      Profile f(b.id, s, b.a, false, max(0., y - row * dy));
+      if (!f.size() || row + f.size() > H)
+        return false;
+      for (int t = 0; t < f.size(); t++)
+        fresh[row + t].mark(x + f.l[t], x + f.r[t]);
+    }
+    ans.poses = std::move(next);
+    rows = std::move(fresh);
+    ans.used = tmp.used;
+    // Cached hole floors were measured against the previous front.
+    for (auto &group : singles)
+      for (auto &item : group)
+        item.reset();
+    for (auto &group : pairs)
+      for (auto &item : group)
+        item.reset();
+    ans.repairs++;
+    return true;
+  }
   Layout attempt(int n, const vector<Pose> &fixed, int seed,
                  const Policy *policy = nullptr, double *progress = nullptr,
-                 Branch *branch = nullptr) {
+                 Branch *branch = nullptr, int preplaced = 0) {
     Layout ans;
     ans.n = n;
-    // Only the reconstruction pass may grow beyond the real sheet.
-    const double limit = branch ? L * 1.045 : L;
+    const double limit =
+        branch ? L * (mode == 23 ? 1.08 : 1.045) : L * (1 + over);
     vector<Row> rows;
     vector<double> prefix(H + 1), edge(H);
     vector<int> qty;
@@ -323,7 +410,8 @@ struct Solver {
       qty.push_back(s.count * n);
     vector<int> starts, ends;
     const bool bands =
-        mode == 15 || mode == 17 || mode == 18 || mode == 20 || mode == 21;
+        mode == 15 || mode == 17 || mode == 18 || mode == 20 || mode == 21 ||
+        mode == 23;
     if (branch && branch->plan.n) {
       ans = std::move(branch->plan);
       rows = std::move(branch->rows);
@@ -351,8 +439,12 @@ struct Solver {
       ans.used = max(ans.used, x + f.w);
     }
     if (branch) {
+      int id = policy->ids.front();
+      if (preplaced > qty[id])
+        return {};
+      qty[id] -= preplaced;
       // Each child only needs the profiles of the next type.
-      for (auto &item : singles[policy->ids.front()])
+      for (auto &item : singles[id])
         item.reset();
     } else if (fill) {
       for (auto &group : singles)
@@ -389,6 +481,7 @@ struct Solver {
     const double border = mode == 14                   ? .06 * (W - 2 * R)
                           : (mode == 16 || mode == 19) ? .12 * (W - 2 * R)
                                                        : 0.;
+    int planted = 0;
     for (int code : seq) {
       if (expired())
         return {};
@@ -405,7 +498,9 @@ struct Solver {
           break;
         const Profile &f = item.p;
         int k = f.size();
-        double area = shapes[id].area * item.parts.size();
+        double area = 0;
+        for (auto &pt : item.parts)
+          area += shapes[pt.id].area;
         const int anchor = item.anchor;
 
         const double scale = penalty * dy / area;
@@ -562,7 +657,7 @@ struct Solver {
       for (int t = 0; t < f.size(); t++)
         rows[by + t].mark(bx + f.l[t], bx + f.r[t]);
       for (auto b : chosen->parts)
-        ans.poses.push_back({id, b.a, b.x + bx - R, b.y + by * dy - R});
+        ans.poses.push_back({b.id, b.a, b.x + bx - R, b.y + by * dy - R});
       if (bands)
         starts[by] = ends[by + f.size()] = id;
       ans.used = max(ans.used, bx + f.w);
@@ -570,6 +665,10 @@ struct Solver {
         *progress += shapes[id].area * chosen->parts.size();
       ans.pairs += code < 0;
       ans.filled += filled;
+      // A partial build can tighten its own front before asking for the next
+      // batch. Only the pieces near the front are free to move.
+      if (mode == 22 && settle.every && !branch && ++planted % settle.every == 0)
+        settleFront(ans, rows, fixed.size());
     }
     if (branch) {
       branch->rows = std::move(rows);
@@ -672,7 +771,7 @@ struct Solver {
     mt19937 gen(45212);
     vector<Layout> candidates;
     int tried = 0;
-    L = original * 1.05;
+    L = original * 1.15;
     for (; tried < rounds && !expired(); ++tried) {
       Policy pol{order};
       if (tried > 0) {
@@ -689,7 +788,7 @@ struct Solver {
       else
         pol.bias = tried % 7;
       auto plan = attempt(target, locked, 0, &pol);
-      if (!plan.n || plan.used > original * 1.045)
+      if (!plan.n || plan.used > original * 1.15)
         continue;
       auto pos =
           upper_bound(candidates.begin(), candidates.end(), plan.used,
@@ -703,38 +802,88 @@ struct Solver {
     }
     L = original;
     mode = 20;
+    // Sampling-based separation is the fallback when gradient descent cannot
+    // untangle a candidate that is up to a tenth longer than the sheet.
+    int rescued = 0;
     for (auto &plan : candidates) {
-      if (expired() || plan.used > candidates.front().used + 160)
+      if (expired() || plan.used > candidates.front().used + 600)
         break;
       if (compaction::squeeze(shapes, plan, locked.size(), fine)) {
         plan.repairs = tried;
         return plan;
+      }
+      // Sampling repair stays available but is off by default: on this data a
+      // tenth of extra length needs tens of seconds to untangle, which the
+      // fifteen second budget does not have. See docs/NGHIEN-CUU.md.
+      if (!getenv("SEAMNEST_SEPARATE"))
+        continue;
+      const double left = chrono::duration<double>(deadline - Clock::now()).count();
+      if (rescued++ >= 1 || left < 1.0)
+        continue;
+      Layout trial = plan;
+      if (separation::solve(shapes, trial, locked.size(), fine, original - 2 * R,
+                            W - 2 * R, min(left * .5, 2.5))) {
+        trial.repairs = tried;
+        return trial;
       }
     }
     Layout empty;
     empty.repairs = tried;
     return empty;
   }
+#include "columns.hpp"
   // Beam search over complete batches. Siblings share a prefix but pay
   // different costs for orientation, joins and growth of the front. Keep
   // the best few distinct scores, not every alternative in the tree.
-  Layout beam(int target, int width) {
+  Layout beam(int target, int width, double fitWidth = -1,
+              vector<Layout> *collect = nullptr, unsigned seed = 841,
+              bool columns = false, double tiltSpan = 0, bool mixed = false,
+              bool optimizeOrder = false) {
     Layout empty;
     if (!locked.empty() || width < 1)
       return empty;
     const size_t capacity = min(width, 8);
     const bool fine = dy < 1.8;
-    mt19937 rng(841);
+    mt19937 rng(seed);
+    // A wide cavity can be reused by a smaller type. Discount only a
+    // fraction of its span for the proposals passed to the ranker.
+    double smallest = inf;
+    if (collect)
+      for (auto &group : singles)
+        for (auto &v : group)
+          smallest = min(smallest, min(v.p.w, v.p.h));
     vector<Branch> pool(1);
-    for (int id : order) {
+    auto ids = order;
+    MixedColumns duo;
+    int at = -1;
+    if (mixed && !duo.prepare(*this, ids, target, at, optimizeOrder))
+      return empty;
+    for (int stage = 0; stage < int(ids.size()); ++stage) {
+      int id = ids[stage];
+      const bool joint = stage == at;
+      if (joint)
+        ++stage;
       vector<Branch> next;
+      vector<ColumnSearch> runs;
+      if (columns && !joint)
+        runs = columnRuns(id, target, tiltSpan);
+      vector<pair<int, int>> choices;
+      for (int i = 0; i < int(runs.size()); ++i)
+        for (int length : runs[i].lengths)
+          choices.emplace_back(i, length);
       next.reserve(capacity + 1);
       for (const auto &parent : pool) {
-        for (int j = 0; j < 5; ++j) {
+        if (joint && optimizeOrder && !duo.chooseOrders(parent))
+          return empty;
+        int trials = joint ? int(duo.orders.size()) : 5 + int(choices.size());
+        for (auto &run : runs)
+          if (!run.solve(parent))
+            return empty;
+        for (int j = 0; j < trials; ++j) {
           if (expired())
             return empty;
           Policy pol{{id}};
-          if (j) {
+          if (!joint && j && j < 5) {
             pol.width = .24 + (rng() % 115) * .01;
             pol.cavity = 65 + rng() % 180;
             pol.join = .08 + (rng() % 42) * .01;
@@ -742,17 +891,33 @@ struct Solver {
           }
           Branch child = parent;
           ++empty.repairs;
-          child.plan = attempt(target, {}, 0, &pol, nullptr, &child);
+          int placed = 0;
+          if (joint) {
+            int first;
+            if (!duo.place(child, target, j, first, placed))
+              return empty;
+            child.plan = attempt(target, {}, 0, &pol, nullptr, &child, first);
+            if (!child.plan.n)
+              continue;
+            pol.ids[0] = ids[stage];
+          } else if (j >= 5) {
+            auto [index, length] = choices[j - 5];
+            placed = runs[index].place(child, target, length);
+          }
+          child.plan = attempt(target, {}, 0, &pol, nullptr, &child, placed);
           if (!child.plan.n)
             continue;
           double sum = 0, rough = 0;
           for (int t = 0; t < H; ++t) {
             sum += child.rows[t].end;
+            if (collect && child.rows[t].widest > smallest)
+              for (auto [a, b] : child.rows[t].holes)
+                sum -= .55 * max(0., b - a - .6 * smallest);
             if (t)
               rough += abs(child.rows[t].end - child.rows[t - 1].end);
           }
           // The finer pass tolerates valleys that smaller pieces can fill.
-          child.rank = id == order.back()
+          child.rank = stage + 1 == int(ids.size())
                            ? child.plan.used
                            : sum / H + child.plan.used * (fine ? .05 : .22) +
                                  rough * (fine ? .003 : .012);
@@ -777,18 +942,80 @@ struct Solver {
     // Discard the strip data before solving the continuous problem.
     for (auto &b : pool)
       b.rows.clear();
+    if (collect) {
+      for (auto &b : pool)
+        collect->push_back(std::move(b.plan));
+      return empty;
+    }
+#ifdef SEAMNEST_RESEARCH
+    if (probe == 26 || probe == 28)
+      return testContacts(pool);
+#endif
     for (auto &b : pool) {
       if (expired())
         break;
-      if (compaction::squeeze(shapes, b.plan, 0, false)) {
+      if (compaction::relax(shapes, b.plan, 0, false, -1, true, -1, false,
+                            fitWidth)) {
         b.plan.repairs = empty.repairs;
         return std::move(b.plan);
       }
     }
     return empty;
   }
-  Layout search(int upper, int lower, int rounds) {
+  // Slightly widen the trial sheet so repeated pieces can align differently.
+  // Each pass needs fresh strip profiles. Only a layout compressed all the
+  // way back to the input dimensions may leave the solver.
+  Layout biaxial(int target, int width, double step) {
+    Layout result;
+    if (!locked.empty() || width < 1)
+      return result;
+    const double original = W, originalDy = dy, fitWidth = W - 2 * R;
+    const int originalH = H;
+    for (double extra : {.01, .02}) {
+      if (expired())
+        break;
+      W = original + fitWidth * extra;
+      H = max(1, int(ceil(W / step)));
+      dy = W / H;
+      Solver trial;
+      trial.mode = 23;
+      trial.shapes = shapes;
+      trial.prepare();
+      auto plan = trial.beam(target, width, fitWidth);
+      plan.repairs += result.repairs;
+      result = std::move(plan);
+      if (result.n)
+        break;
+    }
+    W = original;
+    H = originalH;
+    dy = originalDy;
+    return result;
+  }
+#ifdef SEAMNEST_RESEARCH
+#include "directions.hpp"
+#endif
+#include "ranked.hpp"
+#include "relocate.hpp"
+#include "alns.hpp"
+#include "weave.hpp"
+  Layout search(int upper, int lower, int rounds, double step) {
+    if (mode == 36 || mode == 37 || mode == 38)
+      return lower <= upper ? weave(lower, rounds, mode) : Layout{};
+    if (mode == 35 || mode == 39)
+      return lower <= upper ? alns(lower, rounds) : Layout{};
+    if (mode == 32 || mode == 33 || mode == 34)
+      return lower <= upper ? relocate(lower, rounds, mode != 32, mode == 34)
+                            : Layout{};
+    if (mode == 31)
+      return lower <= upper ? ranked(lower, rounds, step) : Layout{};
+    if (mode == 23)
+      return lower <= upper ? biaxial(lower, rounds, step) : Layout{};
     prepare();
+    // The settle pass reuses rounds as the number of batches between two
+    // local compactions. Its strip width stays in the ordinary schedule.
+    if (mode == 22)
+      settle.every = max(2, rounds);
     if (mode == 21)
       return lower <= upper ? beam(lower, rounds) : Layout{};
     if (mode == 20)
@@ -807,7 +1034,7 @@ struct Solver {
       }
       lo = champion.n;
     }
-    if (mode >= 11 && mode <= 19) {
+    if ((mode >= 11 && mode <= 19) || mode == 22) {
       // A cold run needs a useful initial scale for very small pieces.
       if (!champion.n && !targetOnly) {
         const Policy initial{order};
@@ -874,6 +1101,7 @@ int main() {
   if (!(cin >> L >> W >> gap >> step >> k >> s.mode >> upper >> lower >>
         rounds >> ms))
     return 1;
+  const bool reportMixed = s.mode == 34;
   deadline = Clock::now() + chrono::milliseconds(ms);
   R = gap / 2.;
   L += gap;
@@ -902,9 +1130,52 @@ int main() {
       return 2;
   }
   cin >> s.targetOnly;
-  auto res = s.search(upper, lower, rounds);
+#ifdef SEAMNEST_LABELS
+  if (!cin || s.mode != 31 || !s.targetOnly || pins || lower > upper)
+    return 4;
+  return s.record(lower, step, rounds);
+#endif
+#ifdef SEAMNEST_MEASURE_INSERT
+  // G0 is a construction probe only. Its output is not a solver response:
+  // report each attempt and only the newly inserted poses, before compression.
+  if (!cin || s.mode != 24 || !s.targetOnly || pins || s.warm.empty())
+    return 3;
+  s.prepare();
+  s.over = .03;
+  mt19937 rng(45212);
+  cout << setprecision(17);
+  for (int r = 0; r < rounds && !expired(); ++r) {
+    Policy policy{s.order};
+    if (r) {
+      policy.cavity = 75 + rng() % 130;
+      policy.width = .35 + (rng() % 90) * .01;
+      policy.join = .10 + (rng() % 35) * .01;
+    }
+    double progress = 0;
+    auto plan = s.attempt(lower, s.warm, r, &policy, &progress);
+    cout << r << " " << plan.n << " " << plan.used << " " << progress << " "
+         << expired() << "\n";
+    for (size_t i = s.warm.size(); i < plan.poses.size(); ++i) {
+      const auto &p = plan.poses[i];
+      cout << p.id << " " << p.a << " " << p.x << " " << p.y << "\n";
+    }
+  }
+#else
+#ifdef SEAMNEST_RESEARCH
+  if (!cin || !s.targetOnly || s.mode < 24 || s.mode > 30)
+    return 3;
+  if (s.mode == 30)
+    return s.measureStarts(lower);
+  auto res = lower <= upper ? s.experiment(lower, rounds, step) : Layout{};
+#else
+  auto res = s.search(upper, lower, rounds, step);
+#endif
   cout << setprecision(17) << res.n << " " << res.used << " " << res.pairs
-       << " " << res.filled << " " << res.repairs << " " << expired() << "\n";
+       << " " << res.filled << " " << res.repairs << " " << expired();
+  if (reportMixed)
+    cout << " " << res.mixed;
+  cout << "\n";
   for (auto &p : res.poses)
     cout << p.id << " " << p.a << " " << p.x << " " << p.y << "\n";
+#endif
 }
