@@ -43,7 +43,7 @@ def extra_passes(p, target):
     cells = (WEAVE, 2.5, 9.0, 110)
     if dense:
         return [contact, coarse, cells]
-    return [
+    options = [
         coarse if many else fine,
         cells,
         contact,
@@ -53,6 +53,11 @@ def extra_passes(p, target):
         (ALNS, 2.85, 8.0, 152),
         (MIXED, 2.15, 10.0, 5),
     ]
+    # A near-by strip height changes which pairs can share a column. Only
+    # spend time on that second discretisation after the full first search.
+    if os.getenv("SEAMNEST_GRID_RETRY") == "1":
+        options.extend([(MIXED, 2.10, 12.0, 5), (ALNS, 3.05, 9.0, 130)])
+    return options
 
 
 def balanced_passes(p, rank_pass):

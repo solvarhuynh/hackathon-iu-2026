@@ -93,10 +93,10 @@ Dùng `-` thay đường dẫn để đọc stdin. Nếu bỏ `-o`, stdout chỉ
 
 Tệp xuất có duy nhất trường `placements`. Mỗi mảnh có `piece_id`, `set_id` và `vertices` đúng thứ tự hoặc `center` cho hình tròn. Lệnh `--check` báo lỗi định dạng (mã 2) nếu có trường thừa, lặp tên trường hoặc khai báo cả hai dạng tọa độ cho cùng một mảnh. Góc tọa độ ở dưới bên trái. Lượt giải không sử dụng tên tệp để tra cứu vị trí. JSON đã lưu trong lịch sử chỉ phục vụ mở lại hoặc giữ mảnh khi người dùng yêu cầu.
 
-Để chạy đúng cấu hình Thi đấu đã đo trên 200 mẫu, nhóm dùng `auto` với ngân sách 110 giây và bật cả bốn tùy chọn dưới đây. Bộ giải chỉ đọc dữ liệu đầu vào và mô hình có sẵn trên máy.
+Để chạy đúng cấu hình Thi đấu đã đo trên 200 mẫu, nhóm dùng `auto` với ngân sách 110 giây và bật cả năm tùy chọn dưới đây. Bộ giải chỉ đọc dữ liệu đầu vào và mô hình có sẵn trên máy.
 
 ```sh
-SEAMNEST_ALNS=1 SEAMNEST_MIXED=1 SEAMNEST_ADAPTIVE=1 SEAMNEST_SPAN=1 npm run --silent solve -- data/iu/train/set_000445.json --quality auto --seconds 110 -o .cache/output.json
+SEAMNEST_ALNS=1 SEAMNEST_MIXED=1 SEAMNEST_ADAPTIVE=1 SEAMNEST_SPAN=1 SEAMNEST_GRID_RETRY=1 npm run --silent solve -- data/iu/train/set_000445.json --quality auto --seconds 110 -o .cache/output.json
 .venv/bin/python -m engine.cli data/iu/train/set_000445.json --check .cache/output.json
 ```
 
@@ -118,13 +118,14 @@ Các phép đo dùng 200 tệp tách khỏi 800 tệp huấn luyện trong [dữ
 | [**Cân bằng 15 giây trên web**](models/benchmarks/balanced-15.csv) | **3.833** | **82,98%** | **306,428 m²** |
 | [Trước ALNS, 110 giây](models/benchmarks/mixed-110.csv) | 3.859 | 83,45% | 297,817 m² |
 | [**Thi đấu có ALNS, 110 giây**](models/benchmarks/alns-110.csv) | **3.869** | **83,65%** | **294,303 m²** |
-| [**Thi đấu, lịch mới**](models/benchmarks/adaptive-110.csv) | **3.873** | **83,7274%** | **292,906 m²** |
+| [Thi đấu, lượt thử bổ sung](models/benchmarks/adaptive-110.csv) | 3.873 | 83,7274% | 292,906 m² |
+| [**Thi đấu, thêm độ rộng dải**](models/benchmarks/grid-110.csv) | **3.876** | **83,8013%** | **291,577 m²** |
 
-**Thi đấu 110 giây.** [Kết quả 200 mẫu và cách đo](docs/LICH-THI-DAU.md) ghi nhận 3.873 bộ, tỷ lệ sử dụng vải trung bình 83,7274% và tổng WA 292,9064 m². So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 4 bộ, giảm 1,3966 m² vải thừa và tăng 0,0776 điểm phần trăm. Các lượt sau khi hoàn tất ALNS và thử thứ tự cột trực tiếp xếp thêm 2 bộ, tương ứng 0,5027 m². Thời gian giải trung bình tăng từ 42,17 lên 56,55 giây mỗi mẫu. Chế độ Cân bằng 15 giây vẫn dùng lịch riêng. Trên điện thoại, phiếu cắt hiển thị cách xếp của phương án đã giao, diện tích thừa và khe nhỏ nhất.
+Ở chế độ **Thi đấu 110 giây**, [kết quả đo trên 200 mẫu](docs/LICH-THI-DAU.md) ghi nhận 3.876 bộ, tỷ lệ sử dụng vải trung bình 83,8013% và tổng WA 291,5772 m². So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 7 bộ, giảm 2,7258 m² vải thừa và tăng 0,1514 điểm phần trăm. Sau khi thử ALNS và đổi thứ tự cột, các lượt bổ sung giúp xếp thêm 5 bộ, tương ứng 1,8319 m². Thời gian giải trung bình tăng từ 42,17 lên 55,88 giây mỗi mẫu. Trên điện thoại, phiếu cắt hiển thị cách xếp của phương án đã giao, diện tích thừa và khe nhỏ nhất.
 
 **Cân bằng 15 giây.** Trên cùng 200 tấm, lịch mới xếp thêm **46 bộ**, giảm **19,752 m²** vải thừa so với bản 81,88%. Có 48 mẫu tăng số bộ, 150 mẫu giữ nguyên và 2 mẫu giảm. Mỗi tệp dùng trung bình 13,16 giây, trước đây 7,37 giây. Kiểm tra độc lập 88.727 mảnh từ 200 tệp xuất, khe nhỏ nhất 1,010 mm. [Chi tiết và cách đo lại](docs/CAN-BANG-15.md) · [Kết quả tổng hợp](models/benchmarks/balanced-15.json).
 
-Ở chế độ Cân bằng 15 giây, nhóm đạt 83,24% trên 48 mẫu đầu và 82,89% trên 152 mẫu tiếp theo với cùng cấu hình. Ở chế độ Thi đấu 110 giây, hai nhóm mẫu lần lượt đạt 84,09% và 83,61%. Nhóm đã dùng cả 200 mẫu để so sánh các phiên bản và chưa có điểm trên tập ẩn. Để đạt 85% trên cùng 200 tấm, nhóm còn cần giảm 36,428 m² vải thừa ở chế độ Cân bằng hoặc 22,9064 m² ở chế độ Thi đấu.
+Ở chế độ Cân bằng 15 giây, nhóm đạt 83,24% trên 48 mẫu đầu và 82,89% trên 152 mẫu tiếp theo với cùng cấu hình. Ở chế độ Thi đấu 110 giây, hai nhóm mẫu lần lượt đạt 84,09% và 83,71%. Nhóm đã dùng cả 200 mẫu để so sánh các phiên bản và chưa có điểm trên tập ẩn. Để đạt 85% trên cùng 200 tấm, nhóm còn cần giảm 36,428 m² vải thừa ở chế độ Cân bằng hoặc 21,5772 m² ở chế độ Thi đấu.
 
 **Thử nén hai chiều.** Đặt `SEAMNEST_BIAXIAL=1` để thử xếp lại trên khổ rộng hơn 1% hoặc 2% rồi nén về kích thước gốc. [Kết quả từng nhóm và cách chạy lại](docs/NEN-HAI-CHIEU.md) được ghi riêng với mốc mặc định.
 

@@ -572,15 +572,16 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         {contest && (
           <p className="note">
             Nhóm đo trên Apple M1 với khe 1 mm. Chế độ Thi đấu dành tối đa 110
-            giây để thử các cách xếp và tìm thêm bộ hoàn chỉnh. Tải máy có thể
-            ảnh hưởng đến số lượt thử trên web.
+            giây để thử các cách xếp và tìm thêm bộ hoàn chỉnh. Kết quả từng
+            mẫu có thể thay đổi theo máy và thời gian chạy.
           </p>
         )}
         {m && (
           <p className="note">
             {m.train} mẫu huấn luyện · {m.holdout} mẫu đánh giá · {m.features}{" "}
-            đặc trưng. Chọn mô hình bằng kiểm định chéo 5 phần. Đã dùng 48 mẫu
-            đánh giá để thử tham số xếp. Chưa có điểm trên bộ test ẩn.
+            đặc trưng. Nhóm chọn mô hình bằng kiểm định chéo 5 phần, thử tham
+            số trên 48 mẫu đầu và so sánh các phiên bản trên cả 200 mẫu công
+            khai. Nhóm chưa có điểm trên tập ẩn.
           </p>
         )}
         {ev && (

@@ -126,7 +126,26 @@ def test_target_changes_budget_allocation(repeated):
     assert core.ALNS_PASS not in light
 
 
-def test_api_adaptive_uses_the_measured_public_portfolio(monkeypatch, tmp_path):
+def test_grid_retry_only_appends_distinct_trials_on_sparse_targets(
+    repeated, monkeypatch
+):
+    monkeypatch.delenv("SEAMNEST_GRID_RETRY", raising=False)
+    light = core.extra_passes(repeated, 5)
+    dense = core.extra_passes(repeated, repeated.bound(1))
+    monkeypatch.setenv("SEAMNEST_GRID_RETRY", "1")
+    extra = core.extra_passes(repeated, 5)
+    assert extra == light + [
+        (core.MIXED, 2.10, 12.0, 5),
+        (core.ALNS, 3.05, 9.0, 130),
+    ]
+    assert len(extra) == len(set(extra))
+    assert core.extra_passes(repeated, repeated.bound(1)) == dense
+
+
+@pytest.mark.parametrize("grid_retry", [False, True])
+def test_api_adaptive_uses_the_measured_public_portfolio(
+    monkeypatch, tmp_path, grid_retry
+):
     import csv
 
     from fastapi.testclient import TestClient
@@ -134,7 +153,8 @@ def test_api_adaptive_uses_the_measured_public_portfolio(monkeypatch, tmp_path):
     from engine import api
     from engine.geometry import ROOT
 
-    path = ROOT / "models/benchmarks/adaptive-110.csv"
+    filename = "grid-110.csv" if grid_retry else "adaptive-110.csv"
+    path = ROOT / "models/benchmarks" / filename
     with path.open() as f:
         rows = list(csv.DictReader(f))
     with (path.parent / "holdout.csv").open() as f:
@@ -146,6 +166,7 @@ def test_api_adaptive_uses_the_measured_public_portfolio(monkeypatch, tmp_path):
             9e6 - int(r["n"]) * float(r["area"]), abs=1e-5
         )
     monkeypatch.setattr(api, "HISTORY", tmp_path)
+    monkeypatch.setenv("SEAMNEST_GRID_RETRY", str(int(grid_retry)))
     for flag in ("ALNS", "MIXED", "ADAPTIVE", "SPAN"):
         monkeypatch.setenv("SEAMNEST_" + flag, "1")
     with TestClient(api.app) as client:

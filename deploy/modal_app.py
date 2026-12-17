@@ -48,6 +48,7 @@ for name in (
     "models/benchmarks/mixed-110.csv",
     "models/benchmarks/alns-110.csv",
     "models/benchmarks/adaptive-110.csv",
+    "models/benchmarks/grid-110.csv",
 ):
     image = image.add_local_file(ROOT / name, f"/opt/seamnest/{name}")
 image = image.add_local_dir(ROOT / "mobile/dist", "/opt/seamnest/mobile/dist")
@@ -75,6 +76,7 @@ image = image.add_local_dir(ROOT / "dist", "/opt/seamnest/dist").add_local_dir(
         "SEAMNEST_SPAN": "1",
         "SEAMNEST_ALNS": "1",
         "SEAMNEST_ADAPTIVE": "1",
+        "SEAMNEST_GRID_RETRY": "1",
         "SEAMNEST_SPRINT": "1",
     },
 )

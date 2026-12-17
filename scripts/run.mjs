@@ -174,6 +174,7 @@ if (["--solve", "--train", "--evaluate", "--portfolio"].includes(action)) {
       process.env.SEAMNEST_SPAN ??= "1";
       process.env.SEAMNEST_ALNS ??= "1";
       process.env.SEAMNEST_ADAPTIVE ??= "1";
+      process.env.SEAMNEST_GRID_RETRY ??= "1";
       process.env.SEAMNEST_SPRINT ??= "1";
     }
     if (action === "--ui-test") {

@@ -4,7 +4,7 @@
 
 ## Lịch thi đấu 110 giây
 
-Trong lần đo [lịch mới](LICH-THI-DAU.md), nhóm đạt 3.873 bộ, tỷ lệ sử dụng vải trung bình 83,7274% và tổng WA 292,9064 m². So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 4 bộ, giảm 1,3966 m² vải thừa và tăng 0,0776 điểm phần trăm. Các lượt sau khi hoàn tất ALNS và thử thứ tự cột trực tiếp xếp thêm 2 bộ, tương ứng 0,5027 m². Thời gian giải trung bình tăng từ 42,17 lên 56,55 giây mỗi mẫu.
+Trong lần đo [lịch mới](LICH-THI-DAU.md), nhóm đạt 3.876 bộ, tỷ lệ sử dụng vải trung bình 83,8013% và tổng WA 291,5772 m². So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 7 bộ, giảm 2,7258 m² vải thừa và tăng 0,1514 điểm phần trăm. Sau khi thử ALNS và đổi thứ tự cột, các lượt bổ sung giúp xếp thêm 5 bộ, tương ứng 1,8319 m². Thời gian giải trung bình tăng từ 42,17 lên 55,88 giây mỗi mẫu.
 
 ## Mốc đối chứng trên web
 

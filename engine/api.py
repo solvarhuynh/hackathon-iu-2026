@@ -248,11 +248,11 @@ def contest_enabled():
 
 
 @lru_cache
-def contest_summary(alns=False, adaptive=False):
+def contest_summary(alns=False, adaptive=False, grid_retry=False):
     # The UI shows a measured aggregate. Never pass benchmark data to solve().
     filename = "alns-110.csv" if alns else "mixed-110.csv"
     if adaptive:
-        filename = "adaptive-110.csv"
+        filename = "grid-110.csv" if grid_retry else "adaptive-110.csv"
     path = ROOT / "models/benchmarks" / filename
     if not path.is_file():
         return None
@@ -284,7 +284,9 @@ def about(request: Request, startup: bool = False):
         "mobile": (MOBILE / "index.html").is_file(),
         "mixed": contest_enabled(),
         "contest": contest_summary(
-            os.getenv("SEAMNEST_ALNS") == "1", adaptive_enabled()
+            os.getenv("SEAMNEST_ALNS") == "1",
+            adaptive_enabled(),
+            os.getenv("SEAMNEST_GRID_RETRY") == "1",
         ),
         "modes": MODES,
         "samples": list(files),

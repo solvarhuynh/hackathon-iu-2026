@@ -55,11 +55,11 @@ Nhóm dùng 1.000 tệp huấn luyện công khai [6]. Qua kiểm đếm có 11.
 | [Sau khi nén](../models/benchmarks/before-beam.csv) | 3.769 | 81,42% | 334,421 m² |
 | [Cân bằng 15 giây](../models/benchmarks/balanced-15.csv) | 3.833 | 82,98% | 306,428 m² |
 | [ALNS 110 giây](ALNS.md) | 3.869 | 83,65% | 294,303 m² |
-| [Thi đấu 110 giây](LICH-THI-DAU.md) | 3.873 | 83,7274% | 292,9064 m² |
+| [Thi đấu 110 giây](LICH-THI-DAU.md) | 3.876 | 83,8013% | 291,5772 m² |
 
-So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 4 bộ, giảm 1,3966 m² vải thừa và tăng 0,0776 điểm phần trăm. Thời gian giải trung bình tăng từ 42,17 lên 56,55 giây mỗi mẫu. Các lượt sau khi hoàn tất ALNS và thử thứ tự cột trực tiếp xếp thêm 2 bộ, tương ứng 0,5027 m².
+So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 7 bộ, giảm 2,7258 m² vải thừa và tăng 0,1514 điểm phần trăm. Thời gian giải trung bình tăng từ 42,17 lên 55,88 giây mỗi mẫu. Sau khi thử ALNS và đổi thứ tự cột, các lượt bổ sung giúp xếp thêm 5 bộ, tương ứng 1,8319 m².
 
-Trên 48 mẫu đầu, nhóm xếp được 954 bộ. Khi giữ nguyên cấu hình trên 152 mẫu sau, nhóm xếp được 2.919 bộ. Nhóm đã dùng cả 200 tệp công khai để so sánh nhiều phiên bản và chưa có điểm trên tập ẩn. Để đạt trung bình 85% trên 200 tấm, nhóm còn phải giảm 22,9064 m² vải thừa.
+Trên 48 mẫu đầu, nhóm xếp được 954 bộ. Khi giữ nguyên cấu hình trên 152 mẫu sau, nhóm xếp được 2.922 bộ. Nhóm đã dùng cả 200 tệp công khai để so sánh nhiều phiên bản và chưa có điểm trên tập ẩn. Để đạt trung bình 85% trên 200 tấm, nhóm còn phải giảm 21,5772 m² vải thừa.
 
 **Đóng góp của AI.** XGBoost xếp thứ tự thử giữa cân bằng biên, căn dải theo biên cong và ưu tiên chiều dài. Chọn cấu hình bằng kiểm định chéo 5 phần trên 800 mẫu huấn luyện. Lượt đầu theo mô hình đạt 78,9039%, thấp hơn 0,0277 điểm phần trăm so với dùng cố định cách căn dải theo biên cong. Mô hình chọn đúng hoặc đồng hạng tốt nhất 186/200 lần. Phần cải thiện chủ yếu đến từ cách đặt mảnh và tìm thêm bộ. [Đối chứng 16 đặc trưng](../models/benchmarks/first-pass.json) · [Sáu cấu hình và mô hình đã chọn](../models/benchmarks/metrics.json).
 

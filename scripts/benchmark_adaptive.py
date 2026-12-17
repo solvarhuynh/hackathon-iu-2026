@@ -111,6 +111,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("--part", choices=("pilot", "rest", "all"), default="all")
+    parser.add_argument("--grid-retry", action="store_true")
     args = parser.parse_args()
     for name in list(os.environ):
         if name.startswith("SEAMNEST_"):
@@ -118,6 +119,8 @@ def main():
     os.environ.update(
         SEAMNEST_MIXED="1", SEAMNEST_ALNS="1", SEAMNEST_SPAN="1", SEAMNEST_ADAPTIVE="1"
     )
+    if args.grid_retry:
+        os.environ["SEAMNEST_GRID_RETRY"] = "1"
     bench = ROOT / "models/benchmarks"
     with (bench / "alns-110.csv").open() as f:
         ref = {r["file"]: r for r in csv.DictReader(f)}
