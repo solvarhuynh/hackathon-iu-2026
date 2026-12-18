@@ -76,7 +76,7 @@ Lần đầu mở với thư viện, hệ thống tính mẫu đầu tiên trong
 | Chuyên sâu | deep | 90 s | Thử dải hẹp tới 0,8 mm, góc lệch ±1,5° và thêm lượt sửa bố trí |
 | Demo IU | viewer | 15 s | Chỉ xoay bội 90°, giữ khoảng trống quanh từng cạnh và giới hạn 400 mảnh đủ bộ để nạp vào trang minh họa |
 
-**Khi trình diễn trên [trang IU](https://it-hackathon-2026.vercel.app/)**, chọn Demo IU rồi nhấn Tối ưu. Nhấn **Chép đầu vào** và dán trực tiếp vào ô JSON đầu vào trên trang. Chọn **Nạp bố trí** với tệp đã xuất từ lượt Demo IU. Chỉ dùng dữ liệu được phép chia sẻ. Giữ nguyên mã mảnh khi đối chiếu. Lệnh mở tệp đầu vào của trang có thể đổi mã sang A, B, C.
+**Khi trình diễn trên [trang IU](https://it-hackathon-2026.vercel.app/)**, chọn Demo IU rồi nhấn Tối ưu. Nhấn **Chép đầu vào** và dán trực tiếp vào ô JSON đầu vào trên trang. Nhấn **Xuất Demo IU** trong SeamNest, sau đó chọn **Nạp bố trí** trên trang IU và mở tệp `seamnest-demo-iu-….json`. Chỉ dùng dữ liệu được phép chia sẻ. Giữ nguyên mã mảnh khi đối chiếu. Lệnh mở tệp đầu vào của trang có thể đổi mã sang A, B, C.
 
 Khi đối chiếu ngày 16/12/2026, trang minh họa có giới hạn khi đọc một số góc xoay. Chế độ Demo IU chỉ phục vụ trình diễn. Để đánh giá thuật toán theo đề, chọn Thi đấu và kiểm tra trực tiếp các đỉnh xuất ra. Chưa có kết quả từ bộ chấm chính thức hay dữ liệu ẩn.
 
@@ -92,6 +92,10 @@ Chuẩn bị môi trường và biên dịch trước khi tính giờ. Với má
 Dùng `-` thay đường dẫn để đọc stdin. Nếu bỏ `-o`, stdout chỉ chứa JSON kết quả. CLI dùng bộ hẹn giờ Unix và nhận 1 đến 110 giây, mặc định 45 giây. Nên chừa thời gian cho khởi động, đọc và ghi tệp trong giới hạn 120 giây. Mã thoát của `--check` là 0 khi hợp lệ, 1 khi có lỗi bố trí, 2 khi lỗi đọc hoặc dữ liệu. Có thể dùng `npm run --silent solve -- <input.json> --quality auto --seconds 15 -o <output.json>` trong môi trường phát triển.
 
 Tệp xuất có duy nhất trường `placements`. Mỗi mảnh có `piece_id`, `set_id` và `vertices` đúng thứ tự hoặc `center` cho hình tròn. Lệnh `--check` báo lỗi định dạng (mã 2) nếu có trường thừa, lặp tên trường hoặc khai báo cả hai dạng tọa độ cho cùng một mảnh. Góc tọa độ ở dưới bên trái. Lượt giải không sử dụng tên tệp để tra cứu vị trí. JSON đã lưu trong lịch sử chỉ phục vụ mở lại hoặc giữ mảnh khi người dùng yêu cầu.
+
+Khi mở tệp kết quả ở mục **Kiểm tra**, web gửi nguyên văn JSON đến cùng bộ đọc với `--check` để phát hiện cả khóa trùng. Mã mảnh phải là chuỗi khác rỗng, duy nhất trong dữ liệu đầu vào. Nhãn hiển thị có thể được rút gọn, còn tệp xuất giữ nguyên mã. Web giới hạn mỗi yêu cầu ở 48 MB. Nếu riêng phần mã lặp lại trong kết quả vượt mức này, hãy dùng dòng lệnh để xuất đầy đủ.
+
+Nếu đường kính một hình tròn bắt buộc lớn hơn cạnh ngắn của tấm vải, không có bộ hoàn chỉnh nào xếp vừa. Sau khi kiểm tra toàn bộ dữ liệu, chương trình trả về `{"placements":[]}`, với số bộ bằng 0 và WA bằng diện tích tấm vải. Trên tấm 6.000 × 1.500 mm, nếu mỗi bộ gồm một hình tròn bán kính 750 mm thì xếp được ba bộ với khe 1 mm. Với bán kính 751 mm thì kết quả rỗng.
 
 Để chạy đúng cấu hình Thi đấu đã đo trên 200 mẫu, nhóm dùng `auto` với ngân sách 110 giây và bật cả năm tùy chọn dưới đây. Bộ giải chỉ đọc dữ liệu đầu vào và mô hình có sẵn trên máy.
 

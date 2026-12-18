@@ -27,7 +27,15 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from . import tickets
 from .core import MODES, adaptive_enabled, solve
-from .geometry import ROOT, TRAIN, Problem, check, require
+from .geometry import (
+    ROOT,
+    TRAIN,
+    Problem,
+    check,
+    read_placements,
+    require,
+    submission_items,
+)
 from .predict import recommend
 
 
@@ -55,6 +63,7 @@ HISTORY.mkdir(exist_ok=True, parents=True)
 HOSTED = os.environ.get("SEAMNEST_WEB") == "1"
 MOBILE = ROOT / "mobile/dist"
 COOKIE = "__Host-seamnest"
+MAX_WEB_BYTES = 48 * 1024 * 1024
 pool = ThreadPoolExecutor(max_workers=2 if HOSTED else 1)
 mutex = threading.RLock()
 live: dict[tuple[Path, str], Task] = {}
@@ -96,7 +105,7 @@ async def guard(req: Request, call_next):
             size = req.headers.get("content-length", "")
             if not re.fullmatch(r"[0-9]{1,12}", size):
                 return JSONResponse({"detail": "Thiếu kích thước tệp."}, 411)
-            if int(size) > 48 * 1024 * 1024:
+            if int(size) > MAX_WEB_BYTES:
                 return JSONResponse({"detail": "Tệp vượt quá 48 MB."}, 413)
     resp = await call_next(req)
     if issue:
@@ -135,7 +144,7 @@ class Run(BaseModel):
 
 class Verify(BaseModel):
     data: dict
-    output: dict
+    output: dict | str
     gap: float = Field(ge=1, le=20, default=1)
 
 
@@ -164,10 +173,10 @@ def write(home, info):
     f.replace(f.with_suffix(".json"))
 
 
-def payload(home, key, v):
-    if v < 0 or v >= len(meta(home, key)["results"]):
+def payload(home, info, v):
+    if v < 0 or v >= len(info["results"]):
         raise HTTPException(404, "Chưa có phương án.")
-    return gzip.decompress((folder(home, key) / f"{v}.json.gz").read_bytes())
+    return gzip.decompress((folder(home, info["id"]) / f"{v}.json.gz").read_bytes())
 
 
 def compute(home, info, p, base, pins, stop):
@@ -182,6 +191,10 @@ def compute(home, info, p, base, pins, stop):
         if kind == "skip":
             info["skipped"].append(detail)
         if kind == "result":
+            require(
+                id_bytes * detail["n"] <= MAX_WEB_BYTES,
+                "Mã mảnh trong kết quả vượt 48 MB. Hãy xuất bằng bộ giải ngoại tuyến.",
+            )
             i = len(info["results"])
             blob = json.dumps(
                 {"placements": plan},
@@ -202,6 +215,12 @@ def compute(home, info, p, base, pins, stop):
         if stop.is_set():
             info["status"] = "stopped"
             return
+        # One long identifier may appear thousands of times in an exported plan.
+        # Avoid allocating a result whose identifiers alone exceed the web budget.
+        id_bytes = sum(
+            len(json.dumps(name, ensure_ascii=False).encode()) * count
+            for name, count in p.counts.items()
+        )
         solve(
             p,
             info["seconds"],
@@ -325,7 +344,18 @@ def inspect(data: dict):
 
 @app.post("/api/check")
 def verify(req: Verify):
-    return check(Problem(req.data), req.output.get("placements"), req.gap)
+    # Uploaded files arrive as text so duplicate keys survive the browser.
+    try:
+        items = (
+            read_placements(req.output)
+            if isinstance(req.output, str)
+            else submission_items(req.output)
+        )
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"JSON không hợp lệ ở dòng {exc.lineno}, cột {exc.colno}."
+        ) from exc
+    return check(Problem(req.data), items, req.gap)
 
 
 def trim_sessions(home):
@@ -352,11 +382,12 @@ def create(req: Run, request: Request):
     if req.locks:
         require(req.quality != "viewer", "Mở khóa các mảnh trước khi chạy Demo IU.")
         require(req.previous is not None, "Thiếu sơ đồ nguồn.")
+        previous = meta(home, req.previous)
         require(
-            meta(home, req.previous)["data"] == req.data,
+            previous["data"] == req.data,
             "Sơ đồ đã chọn dùng mẫu cắt khác.",
         )
-        base = json.loads(payload(home, req.previous, req.variant))["placements"]
+        base = json.loads(payload(home, previous, req.variant))["placements"]
         require(
             len(set(req.locks)) == len(req.locks)
             and all(0 <= i < len(base) for i in req.locks),
@@ -486,12 +517,14 @@ def delete(key: str, request: Request):
 def result(key: str, i: int, request: Request):
     home = request.state.home
     with mutex:
-        blob = payload(home, key, i)
+        info = meta(home, key)
+        blob = payload(home, info, i)
+    prefix = "seamnest-demo-iu" if info["quality"] == "viewer" else "seamnest"
     return Response(
         blob,
         media_type="application/json",
         headers={
-            "Content-Disposition": f'attachment; filename="seamnest-{key[:8]}-{i}.json"'
+            "Content-Disposition": f'attachment; filename="{prefix}-{key[:8]}-{i}.json"'
         },
     )
 
@@ -503,7 +536,7 @@ def create_ticket(key: str, i: int, request: Request):
         info = meta(home, key)
         if info["status"] not in ("done", "stopped"):
             raise HTTPException(409, "Chờ xếp xong hoặc dừng trước khi giao phiếu.")
-        output = json.loads(payload(home, key, i))
+        output = json.loads(payload(home, info, i))
     # Recheck the exact stored variant, including the original circle radii.
     report = check(Problem(info["data"]), output["placements"], info["gap"])
     require(report["valid"] and report["n"] > 0, "Sơ đồ chưa có bộ hợp lệ.")

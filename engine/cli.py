@@ -7,38 +7,11 @@ import sys
 from pathlib import Path
 
 from .core import solve
-from .geometry import Problem, check
+from .geometry import Problem, check, read_placements
 
 
 class OutOfTime(Exception):
     pass
-
-
-def _unique_fields(pairs):
-    # A duplicate JSON key would silently overwrite an earlier placement.
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError("Tệp placements có tên trường JSON bị lặp.")
-    return obj
-
-
-def read_placements(text):
-    """Validate the submission format separately from geometric feasibility."""
-    obj = json.loads(text, object_pairs_hook=_unique_fields)
-    if not isinstance(obj, dict) or set(obj) != {"placements"}:
-        raise ValueError("Tệp kết quả chỉ được chứa trường placements.")
-    items = obj["placements"]
-    if not isinstance(items, list):
-        raise ValueError("Trường placements phải là một danh sách.")
-    polygon = {"piece_id", "set_id", "vertices"}
-    circle = {"piece_id", "set_id", "center"}
-    for i, item in enumerate(items):
-        if not isinstance(item, dict) or set(item) not in (polygon, circle):
-            raise ValueError(
-                f"placements[{i}] chỉ được chứa piece_id, set_id "
-                "và một trong hai trường vertices hoặc center."
-            )
-    return items
 
 
 def main():

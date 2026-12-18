@@ -407,6 +407,25 @@ def solve(
         )
         emit("result", record, plan)
 
+    def finish(title="Chưa xếp đủ bộ"):
+        if best is None and not cancel():
+            require(not pins, "Chưa xếp đủ bộ với các mảnh đã khóa.")
+            accept(
+                [],
+                dict(
+                    used=0,
+                    seconds=0,
+                    pairs=0,
+                    filled=0,
+                    repairs=0,
+                    limited=False,
+                    aborted=False,
+                ),
+                -2,
+                title,
+            )
+        return best or []
+
     if start_plan is not None:
         require(
             check(p, start_plan, gap)["valid"], "Sơ đồ ban đầu không đáp ứng cấu hình."
@@ -438,6 +457,8 @@ def solve(
             -1,
             "Sơ đồ đã khóa",
         )
+    if p.oversized_circle:
+        return finish("Đường kính hình tròn vượt khổ vải")
     if len(p.ps) == 1 and not pins and not preview:
         v = lattice(p, gap) if p.r[0] else rectangle_grid(p, gap)
         if v is not None:
@@ -744,23 +765,4 @@ def solve(
             )
             continue
         accept(plan, meta, mode, label)
-    if best is None:
-        if cancel():
-            return []
-        require(not pins, "Chưa xếp đủ bộ với các mảnh đã khóa.")
-        if not cancel():
-            accept(
-                [],
-                dict(
-                    used=0,
-                    seconds=0,
-                    pairs=0,
-                    filled=0,
-                    repairs=0,
-                    limited=False,
-                    aborted=False,
-                ),
-                -2,
-                "Chưa xếp đủ bộ",
-            )
-    return best or []
+    return finish()

@@ -1156,6 +1156,10 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 12px;
   font-weight: 600;
 }
+.selected b,
+.legend button {
+  overflow-wrap: anywhere;
+}
 .selected svg {
   width: 16px;
   height: 16px;
@@ -1165,6 +1169,8 @@ input[type="range"]::-webkit-slider-thumb {
   inset: 0;
   display: grid;
   place-content: center;
+  text-align: center;
+  font-size: clamp(11px, 2vw, 15px);
 }
 .skeleton,
 .blank {

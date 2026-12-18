@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from shapely import Polygon, box
 
 from engine import api
+from engine.cli import read_placements
 from engine.core import lattice, rectangle_grid, solve, trial
 from engine.geometry import ROOT, TRAIN, Problem, check, fit, placed
 from engine.predict import recommend
@@ -101,12 +102,45 @@ def test_circles(width, ok):
     assert check(p, v)["valid"] == ok
 
 
+@pytest.mark.parametrize("radius", [751, 10**9 + 1, 10**80, 10**400])
+@pytest.mark.parametrize("quality", ["quick", "auto", "deep", "viewer"])
+def test_required_circle_too_wide(radius, quality, monkeypatch):
+    p = Problem({**example, "pieces": [rect, {**disc, "radius": radius}]})
+    assert p.bound(1) == 0
+    assert not check(p, sample)["valid"]
+    assert not check(p, sample[-1:], partial=True)["valid"]
+    events = []
+    monkeypatch.setattr("engine.core.trial", lambda *a, **kw: pytest.fail("trial"))
+    assert solve(p, 1, quality, emit=lambda *v: events.append(v)) == []
+    json.dumps(events, allow_nan=False)
+    kind, report, plan = events[-1]
+    assert kind == "result" and report["improved"] and plan == []
+    assert report["valid"] and report["WA"] == p.sheet
+    assert report["n"] == 0 and report["util"] == 0
+
+
+def test_no_fit_does_not_hide_invalid_data_or_drop_pins():
+    big = {**disc, "radius": 10**400}
+    for invalid in [{**rect, "quantity": 0}, {**rect, "vertices": []}, big]:
+        with pytest.raises(ValueError):
+            Problem({**example, "pieces": [big, invalid]})
+    p = Problem({**example, "pieces": [big, rect]})
+    with pytest.raises(ValueError, match="khóa"):
+        solve(p, pins=sample[:1])
+    with pytest.raises(ValueError, match="ban đầu"):
+        solve(p, start_plan=sample)
+
+
 @pytest.mark.parametrize(
     "piece",
     [
         {**rect, "quantity": 0},
         {**rect, "radius": 1},
         {**rect, "quantity": 41},
+        {**rect, "id": ""},
+        {**rect, "id": 1},
+        {**disc, "radius": 0},
+        {**disc, "radius": -1},
         {**disc, "radius": 1.5},
         {**disc, "radius": False},
         {**rect, "vertices": [[0, 0], [1, 1], [0, 1], [1, 0]]},
@@ -125,6 +159,7 @@ def test_invalid_input(piece):
         ({"L": 121, "W": 80, "pieces": [rect]}, 1),
         ({"L": 201, "W": 100, "pieces": [disc]}, 2),
         ({"L": 30, "W": 30, "pieces": [disc]}, 0),
+        ({**example, "pieces": [{**disc, "radius": 750}]}, 3),
         ({"L": 120, "W": 80, "pieces": [rect]}, 0),
         ({"L": 60, "W": 80, "pieces": [{**rect, "quantity": 1}]}, 1),
     ],
@@ -471,7 +506,9 @@ def test_pinned():
         '{"placements": [42]}',
     ],
 )
-def test_cli_rejects_invalid_submission_format(tmp_path, content):
+def test_cli_and_web_reject_invalid_submission_format(tmp_path, content, client):
+    response = client.post("/api/check", json={"data": example, "output": content})
+    assert response.status_code == 422 and "placements" in response.json()["detail"]
     output = tmp_path / "incorrect.json"
     output.write_text(content)
     result = subprocess.run(
@@ -529,6 +566,39 @@ def test_offline_cli():
     assert check(Problem(json.loads(f.read_text())), obj["placements"])["valid"]
 
 
+def long_ids():
+    prefix = "Vải" * 90
+    return {
+        "L": 740,
+        "W": 520,
+        "pieces": [{**rect, "id": prefix + " A"}, {**disc, "id": prefix + " B"}],
+    }
+
+
+def test_cli_preserves_distinct_long_ids():
+    data = long_ids()
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "engine.cli",
+            "-",
+            "--seconds",
+            "2",
+            "--quality",
+            "quick",
+        ],
+        input=json.dumps(data, ensure_ascii=False),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    plan = read_placements(proc.stdout)
+    assert {q["piece_id"] for q in plan} == {q["id"] for q in data["pieces"]}
+    assert check(Problem(data), plan)["valid"]
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "HISTORY", tmp_path)
@@ -543,6 +613,65 @@ def wait(client, key):
             return s
         time.sleep(0.05)
     raise AssertionError("Không kết thúc lượt chạy")
+
+
+@pytest.mark.parametrize("radius", [50, 10**9 + 1, 10**400])
+def test_web_round_trip_of_edge_inputs(client, radius):
+    data = long_ids()
+    data["pieces"][1]["radius"] = radius
+    inspection = client.post("/api/inspect", json=data)
+    assert inspection.status_code == 200
+    assert (inspection.json()["bound"] == 0) == (radius > 260)
+    req = {"name": "edge.json", "data": data, "quality": "quick", "seconds": 2}
+    response = client.post("/api/jobs", json=req)
+    assert response.status_code == 202
+    key = response.json()["id"]
+    job = wait(client, key)
+    assert job["status"] == "done" and job["best"] >= 0
+    output = client.get(f"/api/jobs/{key}/result/{job['best']}")
+    plan = read_placements(output.text)
+    checked = client.post("/api/check", json={"data": data, "output": output.json()})
+    report = checked.json()
+    assert report["valid"] and job["results"][job["best"]]["WA"] == report["WA"]
+    if radius > 260:
+        assert plan == [] and report["n"] == 0 and report["WA"] == 740 * 520
+        rejected = client.post(f"/api/jobs/{key}/ticket/{job['best']}", json={})
+        assert rejected.status_code == 422 and "chưa có bộ" in rejected.json()["detail"]
+    else:
+        assert report["n"] > 0
+        assert {q["piece_id"] for q in plan} == {q["id"] for q in data["pieces"]}
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        {"placements": sample, "n": 1},
+        {"placements": [{**sample[0], "angle": 0}, *sample[1:]]},
+        {"placements": [*sample[:-1], {**sample[-1], "vertices": []}]},
+    ],
+)
+def test_web_and_cli_reject_extra_fields(client, output):
+    with pytest.raises(ValueError, match="placements"):
+        read_placements(json.dumps(output))
+    response = client.post("/api/check", json={"data": example, "output": output})
+    assert response.status_code == 422 and "placements" in response.json()["detail"]
+
+
+def test_web_check_raw_json(client):
+    data = {"data": example, "output": json.dumps({"placements": sample})}
+    assert client.post("/api/check", json=data).json()["n"] == 1
+    invalid = client.post("/api/check", json={**data, "output": '{"placements":'})
+    assert invalid.status_code == 422 and "dòng 1" in invalid.json()["detail"]
+
+
+def test_web_detects_repeated_ids_exceeding_payload_budget(client, monkeypatch):
+    monkeypatch.setattr(api, "MAX_WEB_BYTES", 1024)
+    data = {"L": 6000, "W": 1500, "pieces": [{**disc, "id": "x" * 300}]}
+    response = client.post("/api/jobs", json={"name": "long.json", "data": data})
+    assert response.status_code == 202
+    job = wait(client, response.json()["id"])
+    assert job["status"] == "failed" and "ngoại tuyến" in job["error"]
+    assert job["results"] == []
 
 
 def test_lifecycle(client):

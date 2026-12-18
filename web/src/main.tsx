@@ -552,13 +552,19 @@ function App() {
                   // A completed diagram stays downloadable even after scale-down.
                   event.preventDefault();
                   download(
-                    "seamnest-" + job!.id.slice(0, 8) + "-" + index + ".json",
+                    (job!.quality === "viewer"
+                      ? "seamnest-demo-iu-"
+                      : "seamnest-") +
+                      job!.id.slice(0, 8) +
+                      "-" +
+                      index +
+                      ".json",
                     JSON.stringify({ placements: plan }),
                   );
                 }}
               >
                 <Download />
-                Xuất JSON
+                {job!.quality === "viewer" ? "Xuất Demo IU" : "Xuất JSON"}
               </a>
             ) : (
               <button className="btn export" disabled>
@@ -769,14 +775,17 @@ function App() {
                   Chép đầu vào
                 </button>
               </div>
-              <p className="note">Xoay góc vuông · Tối đa 400 mảnh</p>
+              <p className="note">
+                Bản trình diễn chỉ xoay theo bội số 90° và hiển thị tối đa 400
+                mảnh.
+              </p>
               {cfg.quality === "viewer" && locks.length > 0 ? (
                 <p className="note">Mở khóa tất cả mảnh để chạy Demo IU.</p>
               ) : job.quality !== "viewer" ? (
                 <p className="note">Chọn Tối ưu để tạo bản demo.</p>
               ) : (
                 <p className="note">
-                  Dán JSON vào{" "}
+                  Dán nội dung đã chép vào ô JSON trên{" "}
                   <a
                     className="link"
                     href="https://it-hackathon-2026.vercel.app/"
@@ -785,7 +794,10 @@ function App() {
                   >
                     trang IU
                   </a>
-                  , rồi chọn Nạp bố trí. Chỉ dùng dữ liệu được phép chia sẻ.
+                  , rồi chọn Nạp bố trí và mở tệp seamnest-demo-iu. Chỉ dùng dữ
+                  liệu được phép chia sẻ.
+                  {info.mixed &&
+                    " Để lấy kết quả dự thi, hãy chạy lại ở chế độ Thi đấu."}
                 </p>
               )}
             </section>

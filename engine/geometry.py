@@ -1,5 +1,6 @@
 """Input geometry and an independent rigid-fit verifier, in millimetres."""
 
+import json
 import math
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -61,6 +62,7 @@ class Problem:
         self.ids = {}
         self.orig = []
         self.r = []
+        self.oversized_circle = False
         self.areas = []
         self.angles = []
         self.counts = {}
@@ -75,7 +77,7 @@ class Problem:
             require(isinstance(p, dict), "Mảnh không đúng định dạng.")
             name = p.get("id")
             require(
-                isinstance(name, str) and 0 < len(name) <= 256 and name not in self.ids,
+                isinstance(name, str) and name and name not in self.ids,
                 "Mã mảnh phải là chuỗi khác rỗng và không trùng nhau.",
             )
             q = p.get("quantity")
@@ -91,16 +93,22 @@ class Problem:
             if "radius" in p:
                 r = p["radius"]
                 require(
-                    type(r) is int and 1 <= r <= 1e9,
+                    type(r) is int and r >= 1,
                     f"{name} cần bán kính nguyên dương.",
                 )
-                area = math.pi * r * r
-                box = 4 * r * r
+                # Test the exact integer diameter before floating-point work.
+                # A circle tangent to both edges still fits.
+                diam = 2 * r
+                self.oversized_circle |= diam > min(self.L, self.W)
+                try:
+                    area = math.pi * r * r
+                except OverflowError:
+                    area = math.inf
+                box = diam * diam
                 hull = area
                 aspect = 1.0
                 angle = 0.0
-                perimeter = 2 * math.pi * r
-                diam = 2 * r
+                perimeter = 2 * math.pi * r if not self.oversized_circle else 0.0
                 z = np.array([], dtype=complex)
             else:
                 v = p["vertices"]
@@ -126,8 +134,12 @@ class Problem:
             self.r.append(r)
             self.orig.append(z)
             self.angles.append(angle)
-            self.areas.append(area)
+            self.areas.append(area if math.isfinite(area) else None)
             areas.append(area * q)
+            if self.oversized_circle:
+                # Validate every remaining piece and quantity, but skip features
+                # and offsets that cannot be used for a complete kit.
+                continue
             hulls.append(hull * q)
             boxes.append(box * q)
             aspects.append(aspect)
@@ -137,6 +149,11 @@ class Problem:
         self.m = sum(self.counts.values())
         require(self.m <= 40, "Tổng số mảnh trong một bộ vượt quá 40.")
         self.area = sum(areas)
+        if self.oversized_circle:
+            if not math.isfinite(self.area):
+                self.area = None
+            self.features = []
+            return
         top = sorted(areas, reverse=True)
         self.features = list(
             map(
@@ -163,6 +180,8 @@ class Problem:
         )
 
     def bound(self, g):
+        if self.oversized_circle:
+            return 0
         # The g/2 offsets have disjoint interiors. Dilation of a connected
         # piece adds at least as much area as dilation of its convex hull
         # (see docs/NGHIEN-CUU.md). Include checker tolerances on both sides.
@@ -185,6 +204,7 @@ def fit(problem, p):
     )
     i = problem.ids[p["piece_id"]]
     if problem.r[i]:
+        require(2 * problem.r[i] <= min(problem.L, problem.W), "Mảnh vượt mép vải.")
         require(
             point(p.get("center")) and "vertices" not in p,
             "Tâm hình tròn không hợp lệ.",
@@ -220,6 +240,38 @@ def placed(problem, pose, sid):
         z = problem.orig[i] * np.exp(1j * a) + complex(x, y)
         out["vertices"] = np.column_stack((z.real, z.imag)).round(10).tolist()
     return out
+
+
+def _unique_fields(pairs):
+    # A duplicate JSON key would silently overwrite an earlier placement.
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Tệp placements có tên trường JSON bị lặp.")
+    return obj
+
+
+def read_placements(text):
+    """Validate the submission format separately from geometric feasibility."""
+    obj = json.loads(text, object_pairs_hook=_unique_fields)
+    return submission_items(obj)
+
+
+def submission_items(obj):
+    """Check the output fields before geometric verification on CLI and web."""
+    if not isinstance(obj, dict) or set(obj) != {"placements"}:
+        raise ValueError("Tệp kết quả chỉ được chứa trường placements.")
+    items = obj["placements"]
+    if not isinstance(items, list):
+        raise ValueError("Trường placements phải là một danh sách.")
+    polygon = {"piece_id", "set_id", "vertices"}
+    circle = {"piece_id", "set_id", "center"}
+    for i, item in enumerate(items):
+        if not isinstance(item, dict) or set(item) not in (polygon, circle):
+            raise ValueError(
+                f"placements[{i}] chỉ được chứa piece_id, set_id "
+                "và một trong hai trường vertices hoặc center."
+            )
+    return items
 
 
 def check(problem, placements, gap=1.0, partial=False):
@@ -318,11 +370,12 @@ def check(problem, placements, gap=1.0, partial=False):
         if nearest is not None:
             nearest = round(nearest, 9)
     n = len(counts) if not errors and not partial else 0
+    used = n * problem.area if n else 0.0
     return dict(
         valid=not errors,
         n=n,
-        WA=problem.sheet - n * problem.area,
-        util=n * problem.area / problem.sheet,
+        WA=problem.sheet - used,
+        util=used / problem.sheet,
         minGap=nearest,
         closest=pair,
         errors=issues,

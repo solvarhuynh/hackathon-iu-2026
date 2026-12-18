@@ -51,7 +51,7 @@ export type Job = Ticket & {
   choice: { ai: boolean; order: number[]; modes?: number[]; gain: number[] };
   best: number;
   m: number;
-  area: number;
+  area: number | null;
   bound: number;
   results: Variant[];
   phase: { title: string; index: number; total: number };
@@ -159,6 +159,19 @@ export const fmt = (n: number, places = 0) =>
     maximumFractionDigits: places,
   });
 export const pc = (n: number) => fmt(n * 100, 2) + "%";
+export const pieceLabel = (id: string) => {
+  if (id.length <= 24) return id;
+  const chars = Array.from(id);
+  return chars.length <= 24
+    ? id
+    : chars.slice(0, 12).join("") + "…" + chars.slice(-8).join("");
+};
+export const areaLabel = (n: number | null, places = 0) => {
+  if (n === null || !Number.isFinite(n)) return "Vượt phạm vi hiển thị";
+  return (
+    (n >= 1e12 ? n.toExponential(3).replace(".", ",") : fmt(n, places)) + " mm²"
+  );
+};
 export const date = (n: number) =>
   new Date(n * 1000).toLocaleString("vi-VN", {
     hour: "2-digit",
@@ -209,10 +222,14 @@ export async function api<T>(
     );
   return result;
 }
-export async function readFile(f: File) {
+export async function readFileText(f: File) {
   if (f.size > 48 * 1024 * 1024) throw Error("Tệp vượt quá 48 MB.");
+  return (await f.text()).replace(/^\uFEFF/, "");
+}
+export async function readFile(f: File) {
+  const text = await readFileText(f);
   try {
-    return JSON.parse((await f.text()).replace(/^\uFEFF/, ""));
+    return JSON.parse(text);
   } catch {
     throw Error("Không đọc được JSON. Hãy kiểm tra tệp.");
   }

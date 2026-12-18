@@ -29,7 +29,9 @@ import {
   date,
   hue,
   area,
-  readFile,
+  areaLabel,
+  pieceLabel,
+  readFileText,
   download,
   errorText,
   qualities,
@@ -397,12 +399,12 @@ export function Pieces({
           >
             <Shape piece={p} color={hue(i)} />
             <span>
-              <b>{p.id}</b>
+              <b title={p.id}>{pieceLabel(p.id)}</b>
               <small>
                 {p.radius
                   ? "R " + p.radius + " mm"
                   : p.vertices!.length + " đỉnh"}{" "}
-                · {fmt(area(p))} mm²
+                · {areaLabel(area(p))}
               </small>
             </span>
             <em>×{p.quantity}</em>
@@ -418,7 +420,7 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
   const contest = info.contest;
   // Earlier jobs index gains by modes 1, 2 and 3.
   const modes = job?.choice.modes ?? [1, 2, 3];
-  const target = job
+  const target = job?.area
     ? Math.ceil((0.9 * job.data.L * job.data.W) / job.area)
     : 0;
   return (
@@ -457,12 +459,15 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
             <>
               <div className="kv">
                 <span>Diện tích một bộ</span>
-                <b>{fmt(job.area, 2)} mm²</b>
+                <b>{areaLabel(job.area, 2)}</b>
               </div>
               <div className="kv">
                 <span>Chỉ tính diện tích</span>
                 <b>
-                  {fmt(Math.floor((job.data.L * job.data.W) / job.area))} bộ
+                  {job.area
+                    ? fmt(Math.floor((job.data.L * job.data.W) / job.area))
+                    : 0}{" "}
+                  bộ
                 </b>
               </div>
               <div className="kv">
@@ -472,7 +477,9 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
               <div className="kv">
                 <span>Để đạt 90%</span>
                 <b>
-                  {target > job.bound ? "Vượt giới hạn" : fmt(target) + " bộ"}
+                  {!job.area || target > job.bound
+                    ? "Vượt giới hạn"
+                    : fmt(target) + " bộ"}
                 </b>
               </div>
               <div className="kv">
@@ -572,16 +579,16 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         {contest && (
           <p className="note">
             Nhóm đo trên Apple M1 với khe 1 mm. Chế độ Thi đấu dành tối đa 110
-            giây để thử các cách xếp và tìm thêm bộ hoàn chỉnh. Kết quả từng
-            mẫu có thể thay đổi theo máy và thời gian chạy.
+            giây để thử các cách xếp và tìm thêm bộ hoàn chỉnh. Kết quả từng mẫu
+            có thể thay đổi theo máy và thời gian chạy.
           </p>
         )}
         {m && (
           <p className="note">
             {m.train} mẫu huấn luyện · {m.holdout} mẫu đánh giá · {m.features}{" "}
-            đặc trưng. Nhóm chọn mô hình bằng kiểm định chéo 5 phần, thử tham
-            số trên 48 mẫu đầu và so sánh các phiên bản trên cả 200 mẫu công
-            khai. Nhóm chưa có điểm trên tập ẩn.
+            đặc trưng. Nhóm chọn mô hình bằng kiểm định chéo 5 phần, thử tham số
+            trên 48 mẫu đầu và so sánh các phiên bản trên cả 200 mẫu công khai.
+            Nhóm chưa có điểm trên tập ẩn.
           </p>
         )}
         {ev && (
@@ -598,8 +605,8 @@ export function Performance({ job, info }: { job?: Job | null; info: Info }) {
         )}
         <p className="note">
           AI dự đoán chênh lệch so với {strategyLabel(info.modes[modes[0]])},
-          tính bằng điểm phần trăm. Bộ kiểm tra hình học xác nhận tọa độ. Codex
-          hỗ trợ nghiên cứu, thiết kế, lập trình và kiểm thử.
+          tính bằng điểm phần trăm. Bộ kiểm tra hình học xác nhận tọa độ. Nhóm
+          dùng Codex và Claude để hỗ trợ nghiên cứu, lập trình và kiểm thử.
         </p>
         <div className="tools wrap">
           {[
@@ -854,25 +861,30 @@ export function Verify({
   plan: Placement[] | null;
   job: Job;
 }) {
-  const [output, setOutput] = useState<unknown>(
-      plan ? { placements: plan } : null,
-    ),
+  const [output, setOutput] = useState<string | null>(null),
+    [preview, setPreview] = useState<Placement[]>(),
     [result, setResult] = useState<Report>(),
     [message, setMessage] = useState(""),
     [title, setTitle] = useState("Sơ đồ đang chọn"),
     [point, setPoint] = useState<number[]>([]),
     [busy, setBusy] = useState(false);
-  async function go(o: unknown) {
-    if (!o) {
+  async function go(text: string | null) {
+    setResult(undefined);
+    setPreview(undefined);
+    if (text === "" || (text === null && !plan)) {
       setMessage("Tệp kết quả không có dữ liệu.");
       return;
     }
     setMessage("");
-    setResult(undefined);
     setBusy(true);
     setPoint([]);
     try {
-      const rep = await api<Report>("check", { data, output: o, gap: job.gap });
+      const rep = await api<Report>("check", {
+        data,
+        output: text ?? { placements: plan },
+        gap: job.gap,
+      });
+      if (text !== null) setPreview(JSON.parse(text).placements);
       setResult(rep);
       setPoint(rep.errors[0]?.indices || rep.closest);
     } catch (e) {
@@ -881,7 +893,7 @@ export function Verify({
       setBusy(false);
     }
   }
-  const v = (output as { placements?: Placement[] })?.placements;
+  const v = output === null ? plan : preview;
   const safe =
     result &&
     v &&
@@ -925,12 +937,14 @@ export function Verify({
                   if (!f) return;
                   e.target.value = "";
                   try {
-                    const o = await readFile(f);
+                    const o = await readFileText(f);
                     setOutput(o);
                     setTitle(f.name);
                     setResult(undefined);
                     await go(o);
                   } catch (ex) {
+                    setOutput("");
+                    setTitle(f.name);
                     setMessage(errorText(ex));
                     setResult(undefined);
                   }
@@ -939,7 +953,7 @@ export function Verify({
             </label>
             <button
               className="btn primary"
-              disabled={!output || busy}
+              disabled={!(output ?? plan) || busy}
               onClick={() => go(output)}
             >
               Kiểm tra

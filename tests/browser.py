@@ -277,6 +277,10 @@ def exercise(url, tmp):
         p.locator(".panel input[type=file]").set_input_files(tmp / "bad.json")
         expect(p.locator(".issues button").first).to_contain_text("đỉnh")
         shot("checker")
+        (tmp / "duplicate.json").write_text('{"placements":[],"placements":[]}')
+        p.locator(".panel input[type=file]").set_input_files(tmp / "duplicate.json")
+        expect(p.locator(".panel .alert")).to_contain_text("bị lặp")
+        expect(p.locator(".hint.success")).to_have_count(0)
         nav("Mô hình AI").click()
         expect(p.locator("main")).to_contain_text("XGBoost")
         if os.getenv("SEAMNEST_SPRINT") == "1":
@@ -439,6 +443,10 @@ def exercise(url, tmp):
         settle()
         expect(p.locator(".strategy")).to_contain_text("Góc vuông")
         assert 0 < p.locator(".cut").count() <= 400
+        with p.expect_download() as demo:
+            p.locator("a.export").click()
+        assert demo.value.suggested_filename.startswith("seamnest-demo-iu-")
+        assert set(json.loads(demo.value.path().read_text())) == {"placements"}
         expect(btn("Chép đầu vào")).to_be_visible()
         p.evaluate("""() => {
             Object.defineProperty(navigator, 'clipboard', {value: {
@@ -453,6 +461,34 @@ def exercise(url, tmp):
         gap.select_option("1")
         p.set_viewport_size({"width": 320, "height": 720})
         p.wait_for_timeout(450)
+        check_width()
+        p.get_by_label("Chế độ tối ưu").select_option("quick")
+        for piece, suffix in zip(data["pieces"], (" A", " B"), strict=True):
+            piece["id"] = "Vải" * 90 + suffix
+        path = tmp / "long-id.json"
+        path.write_text(json.dumps(data, ensure_ascii=False))
+        p.get_by_label("Nhập mẫu cắt").set_input_files(path)
+        expect(p.locator(".file-select")).to_contain_text(path.name)
+        settle()
+        check_width()
+        kind = p.get_by_label("Lọc theo loại mảnh")
+        kind.select_option(value=data["pieces"][1]["id"])
+        expect(kind).to_have_value(data["pieces"][1]["id"])
+        with p.expect_download() as long_ids:
+            p.locator("a.export").click()
+        assert "demo-iu" not in long_ids.value.suggested_filename
+        parts = json.loads(long_ids.value.path().read_text())["placements"]
+        assert {part["piece_id"] for part in parts} == {q["id"] for q in data["pieces"]}
+        data["pieces"][1]["radius"] = 1_000_000_001
+        path = tmp / "oversized.json"
+        path.write_text(json.dumps(data))
+        p.get_by_label("Nhập mẫu cắt").set_input_files(path)
+        expect(p.locator(".empty-fabric")).to_contain_text("vượt khổ vải")
+        expect(p.locator(".stats dd").nth(1)).to_contain_text("0")
+        expect(btn("Giao việc")).to_have_count(0)
+        with p.expect_download() as empty:
+            p.locator("a.export").click()
+        assert json.loads(empty.value.path().read_text()) == {"placements": []}
         check_width()
         assert not errors, errors
         assert not outside, outside

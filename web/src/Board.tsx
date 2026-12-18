@@ -14,7 +14,14 @@ import {
   Grid2X2,
   Move,
 } from "lucide-react";
-import { fmt, hue, type Input, type Placement, type Piece } from "./domain";
+import {
+  fmt,
+  hue,
+  pieceLabel,
+  type Input,
+  type Placement,
+  type Piece,
+} from "./domain";
 
 export function Shape({ piece, color }: { piece: Piece; color: string }) {
   const v = piece.vertices || [];
@@ -290,7 +297,9 @@ export function Board({
             >
               <option value="">Tất cả mảnh</option>
               {data.pieces.map((p) => (
-                <option key={p.id}>{p.id}</option>
+                <option key={p.id} value={p.id} title={p.id}>
+                  {pieceLabel(p.id)}
+                </option>
               ))}
             </select>
           )}
@@ -444,13 +453,19 @@ export function Board({
             />
           </svg>
           {plan.length === 0 && (
-            <span className="empty-fabric">Chưa có bộ hoàn chỉnh</span>
+            <span className="empty-fabric">
+              {data.pieces.some(
+                (p) => 2 * (p.radius ?? 0) > Math.min(data.L, data.W),
+              )
+                ? "Hình tròn vượt khổ vải"
+                : "Chưa có bộ hoàn chỉnh"}
+            </span>
           )}
         </div>
       </div>
       {v && (
         <div className="selected">
-          <b>{v.piece_id}</b>
+          <b title={v.piece_id}>{pieceLabel(v.piece_id)}</b>
           <span>Bộ {v.set_id}</span>
           <button
             onClick={() => {
@@ -531,12 +546,13 @@ export function Board({
         {data.pieces.map((p, i) => (
           <button
             key={p.id}
+            title={p.id}
             aria-pressed={highlight === p.id}
             disabled={!onHighlight}
             onClick={() => onHighlight?.(highlight === p.id ? "" : p.id)}
           >
             <i style={{ background: hue(i) }} />
-            {p.id}
+            {pieceLabel(p.id)}
           </button>
         ))}
       </div>
