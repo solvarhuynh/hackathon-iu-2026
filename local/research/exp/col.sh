@@ -1,0 +1,1 @@
+cd ~/seam-base; nice -n 15 ~/seamnest/.venv/bin/python /mnt/d/IU/local/research/exp/collect.py .cache/col-partial.csv ~/seamnest/.cache/race48.log ~/seamnest/.cache/race48 .cache/port152.log .cache/port152

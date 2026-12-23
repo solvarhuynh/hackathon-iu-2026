@@ -1,0 +1,103 @@
+{
+ "fabric": {
+  "type": "stripe_x",
+  "repeat": [
+   50,
+   0
+  ],
+  "center": [
+   0,
+   0
+  ],
+  "symmetric": [
+   true,
+   true
+  ]
+ },
+ "direction": "two_way",
+ "tolerance": 1.0,
+ "grain": {
+  "than_truoc_trai": 0,
+  "than_truoc_phai": 0,
+  "than_sau_trai": 0,
+  "than_sau_phai": 0,
+  "tui_sau_trai": 0,
+  "tui_sau_phai": 0,
+  "cap_quan": 0,
+  "dap_khoa": 0,
+  "lot_tui": 0,
+  "day_lung": 0
+ },
+ "groups": [
+  {
+   "name": "than-truoc",
+   "pieces": {
+    "than_truoc_trai": {
+     "point": [
+      90,
+      10
+     ],
+     "mirror": [
+      1,
+      1
+     ]
+    },
+    "than_truoc_phai": {
+     "point": [
+      90,
+      -10
+     ],
+     "mirror": [
+      1,
+      -1
+     ]
+    }
+   }
+  },
+  {
+   "name": "than-sau-va-tui",
+   "pieces": {
+    "than_sau_trai": {
+     "point": [
+      90,
+      12.7
+     ],
+     "mirror": [
+      1,
+      1
+     ]
+    },
+    "than_sau_phai": {
+     "point": [
+      90,
+      -12.7
+     ],
+     "mirror": [
+      1,
+      -1
+     ]
+    },
+    "tui_sau_trai": {
+     "point": [
+      36,
+      -65.3
+     ],
+     "mirror": [
+      1,
+      1
+     ]
+    },
+    "tui_sau_phai": {
+     "point": [
+      36,
+      65.3
+     ],
+     "mirror": [
+      1,
+      -1
+     ]
+    }
+   }
+  }
+ ]
+}

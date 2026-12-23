@@ -26,3 +26,6 @@ __pycache__/
 /mobile/.expo/
 /mobile/expo-env.d.ts
 /mobile/assets/practice.json
+
+# The registration form under local/ contains personal details.
+/local/01 - *.doc*
