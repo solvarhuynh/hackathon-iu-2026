@@ -1,6 +1,6 @@
 # Nhật ký thí nghiệm SeamNest
 
-Cập nhật 23/12/2026. Tệp này chỉ để nhóm đọc, không đưa lên Git.
+Cập nhật 24/12/2026. Tệp này dành cho nhóm đọc.
 
 ## Cách đọc
 
@@ -69,6 +69,23 @@ Chế độ Cân bằng 15 giây trên web được tinh chỉnh riêng, đạt 
 | **200 tấm** | **3.859 bộ** | **3.922 bộ** | **+63 bộ** |
 
 Lịch cũ trên máy này đạt 2.913 bộ, ít hơn 2.922 bộ đo trên M1. Lý do: 15 tấm lệch một bộ so với M1, 12 tấm giảm và 3 tấm tăng. Điều này cho thấy **kết quả dao động theo máy và tải**, khoảng vài bộ trên 152 tấm. Tấm duy nhất mà ghép làn kém lịch cũ là `set_000062` (30 → 29). Lượt đối chứng 152 tấm chạy 8 tệp song song và không có tiến trình làn, còn lượt ghép làn chạy 4 tệp × 3 tiến trình. Kết quả: `local/research/results/base-152.jsonl`.
+
+**Chạy đủ 1.000 tấm công khai trên Modal (24/12/2026):**
+
+Chạy một job duy nhất: 100 máy CPU, mỗi tấm 4 lõi (không dùng GPU vì bộ giải là C++ chạy trên CPU), ngân sách 110 giây mỗi tấm, ghi checkpoint sau mỗi 100 tấm. Mã chạy nằm ở `local/research/exp/modal_1k.py`, kết quả ở `local/research/results/modal-1k/`.
+
+| Nhóm | Số bộ | Tỷ lệ TB | WA | Lỗi |
+|---|---:|---:|---:|---:|
+| 200 tấm holdout | 3.928 | 84,79% | 273,76 m² | 0 |
+| 800 tấm huấn luyện | 15.769 | 84,88% | 1.088,53 m² | 0 |
+| **1.000 tấm** | **19.697** | **84,86%** | **1.362,29 m²** | **0** |
+
+- So với bản M1 trên 200 tấm holdout: 51 tấm tăng, 149 tấm giữ, 0 tấm giảm. So với lượt ghép làn trên máy nhà: hơn 6 bộ (6 tấm tăng, 0 giảm). Mã hai lượt giống nhau, nên phần chênh nhiều khả năng là dao động do máy và tải (xem đối chứng cùng máy ở trên).
+- Trên 800 tấm huấn luyện chưa có số của bản cũ để so. Đây cũng không phải tập ẩn, vì mô hình XGBoost đã học trên chính 800 tấm này.
+- Chế độ 40 (ghép làn) tìm ra ít nhất một bộ trên 613/1.000 tấm.
+- Bộ cuối cùng được tìm thấy ở giây thứ 7,0 (trung vị). Có 916 tấm xong trước giây 30, 960 tấm trước giây 60, 991 tấm trước giây 90. Thời gian chạy vẫn dài (trung vị 109,3 giây) vì bộ giải dùng hết ngân sách để tìm thêm.
+- Có 15 tấm đạt từ 90% trở lên và 66 tấm dưới 80%. Khe nhỏ nhất 1,01 mm, tổng cộng 465.026 mảnh.
+- Kiểm tra lại cả 1.000 sơ đồ trên máy nhà bằng `check`: 1.000 hợp lệ, 19.697 bộ, khe nhỏ nhất 1,01 mm. Sơ đồ gốc nằm ở `local/research/results/modal-1k/plans/` (mỗi tấm một tệp `.json.gz`).
 
 **Những điều chỉnh có ích bên trong ghép làn:**
 
