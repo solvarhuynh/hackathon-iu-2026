@@ -65,7 +65,10 @@ Chế độ Cân bằng 15 giây trên web được tinh chỉnh riêng, đạt 
 | Nhóm | Lịch cũ, cùng máy | Ghép làn | Chênh |
 |---|---:|---:|---:|
 | 48 tấm | 946 bộ, 83,53% | 962 bộ, 84,76% | +16 bộ |
-| 152 tấm | _đang đo_ | 2.960 bộ, 84,66% | |
+| 152 tấm | 2.913 bộ, 83,53% | 2.960 bộ, 84,66% | +47 bộ (44 tăng, 107 giữ, 1 giảm) |
+| **200 tấm** | **3.859 bộ** | **3.922 bộ** | **+63 bộ** |
+
+Lịch cũ trên máy này đạt 2.913 bộ, ít hơn 2.922 bộ đo trên M1. Lý do: 15 tấm lệch một bộ so với M1, 12 tấm giảm và 3 tấm tăng. Điều này cho thấy **kết quả dao động theo máy và tải**, khoảng vài bộ trên 152 tấm. Tấm duy nhất mà ghép làn kém lịch cũ là `set_000062` (30 → 29). Lượt đối chứng 152 tấm chạy 8 tệp song song và không có tiến trình làn, còn lượt ghép làn chạy 4 tệp × 3 tiến trình. Kết quả: `local/research/results/base-152.jsonl`.
 
 **Những điều chỉnh có ích bên trong ghép làn:**
 
