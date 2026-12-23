@@ -1,11 +1,3 @@
-# Prompt: đưa phần ghép làn vào SeamNest để tăng %
-
-> **Cách dùng.** Mở Claude Code ở thư mục gốc repo, dán toàn bộ phần dưới đường kẻ.
->
-> Trước khi dùng trong giờ thi, hỏi Ban Tổ chức xem mã viết trước có được dùng không. Theo Điều 9, mã cũ chỉ được dùng nếu **đã công khai trước 08:00 ngày 26/12/2026 và được khai báo**. Phần dùng lại không được tính điểm sáng tạo. Nếu không được dùng, chỉ đọc prompt này để hiểu ý tưởng, rồi viết lại trong giờ thi.
-
----
-
 Bạn là kỹ sư C++/Python của nhóm ShipCODE. Trao đổi bằng tiếng Việt. Hãy đưa **ghép làn (chế độ 40)** vào bộ giải SeamNest.
 
 ## Kết quả đã đo
