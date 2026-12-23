@@ -2,6 +2,8 @@
 
 Cập nhật 24/12/2026. Tệp này dành cho nhóm đọc.
 
+Danh mục mọi thư mục và tệp thí nghiệm, kèm việc giữ hay xóa: `local/research/MANIFEST.md`.
+
 ## Cách đọc
 
 - Mỗi kết quả "200 tấm" là tổng trên cùng [200 tệp](models/benchmarks/holdout.csv), mỗi tệp một tấm 9 m². Tổng cộng 1.800 m² vải.
