@@ -10,6 +10,7 @@ struct RepairFit : compaction::Squeeze {
     double ey, r2, slope;
   };
   vector<vector<Edge>> edges;
+  vector<int> near, side;
   bool linearize(double pad) {
     edges.resize(v.size());
     for (auto &group : edges)
@@ -32,18 +33,38 @@ struct RepairFit : compaction::Squeeze {
         p = q;
       }
     }
-    for (auto p : a.pts) {
-      if (p.x < b.low.x - pad || p.x > b.high.x + pad || p.y < b.low.y - pad ||
-          p.y > b.high.y + pad)
+    const double x0 = max(a.low.x, b.low.x - pad), x1 = min(a.high.x, b.high.x + pad);
+    const double y0 = max(a.low.y, b.low.y - pad), y1 = min(a.high.y, b.high.y + pad);
+    // Only a few edges face the common region. The parity test needs the edges to its
+    // right, the distance test the edges within the pad.
+    near.clear();
+    side.clear();
+    for (int k = 0; k < n; k++) {
+      auto &e = cache[k];
+      const double lowY = min(e.p.y, e.ey), highY = max(e.p.y, e.ey), ex = e.p.x + e.dir.x;
+      if (highY < y0 - pad || lowY > y1 + pad)
         continue;
+      const double highX = max(e.p.x, ex);
+      if (highX < x0 - pad)
+        continue;
+      if (highY >= y0 && lowY <= y1)
+        side.push_back(k);
+      if (min(e.p.x, ex) <= x1 + pad)
+        near.push_back(k);
+    }
+    for (auto p : a.pts) {
+      if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1)
+        continue;
+      bool inside = false;
+      for (int k : side) {
+        auto &e = cache[k];
+        if ((e.p.y > p.y) != (e.ey > p.y) && p.x - e.p.x < (p.y - e.p.y) * e.slope)
+          inside = !inside;
+      }
       double dist = inf;
       V hit{0, 0};
-      bool inside = false;
-      for (int k = 0; k < n; k++) {
-        auto &e = cache[k];
+      auto test = [&](const Edge &e) {
         V d = p - e.p;
-        if ((e.p.y > p.y) != (e.ey > p.y) && d.x < d.y * e.slope)
-          inside = !inside;
         double t = clamp(dot(d, e.dir) * e.r2, 0., 1.);
         V q = e.p + e.dir * t;
         double gap2 = norm2(q - p);
@@ -51,15 +72,63 @@ struct RepairFit : compaction::Squeeze {
           dist = gap2;
           hit = q;
         }
+      };
+      for (int k : near)
+        test(cache[k]);
+      if (dist > pad * pad) {
+        if (!inside)
+          continue;
+        for (auto &e : cache) // deep inside, the nearest edge may be anywhere
+          test(e);
       }
-      if (dist > pad * pad && !inside)
-        continue;
       double d = sqrt(max(1e-20, dist)) * (inside ? -1. : 1.);
       add(i, j, p, hit, (p - hit) * (1 / d), clearance - d);
     }
   }
 };
+// Contacts are measured at vertices. A long thin strip can lie across another piece
+// with all of its corners outside, so the loss would read zero. Add collinear points
+// on the long edges of thin types. The outline itself does not change.
+vector<Shape> denseShapes;
+void densify() {
+  denseShapes = shapes;
+  auto thickness = [](const Shape &s) {
+    double around = 0;
+    Point p = s.v.back();
+    for (auto q : s.v) {
+      around += hypot(q.x - p.x, q.y - p.y);
+      p = q;
+    }
+    return 2 * s.area / around;
+  };
+  double thin = inf;
+  for (auto &s : shapes)
+    if (s.v.size() > 2)
+      thin = min(thin, thickness(s));
+  for (auto &s : denseShapes) {
+    if (s.v.size() < 3 || thickness(s) > 45)
+      continue;
+    double step = max(9., .8 * thin), around = 0;
+    Point p = s.v.back();
+    for (auto q : s.v) {
+      around += hypot(q.x - p.x, q.y - p.y);
+      p = q;
+    }
+    step = max(step, around / 80);
+    vector<Point> fine;
+    p = s.v.back();
+    for (auto q : s.v) {
+      int parts = max(1, int(ceil(hypot(q.x - p.x, q.y - p.y) / step)));
+      for (int k = 1; k < parts; ++k)
+        fine.push_back({p.x + (q.x - p.x) * k / parts, p.y + (q.y - p.y) * k / parts});
+      fine.push_back(q);
+      p = q;
+    }
+    s.v = std::move(fine);
+  }
+}
 RepairFit startFit(const Layout &pl) {
+  auto &source = denseShapes.empty() ? shapes : denseShapes;
   RepairFit a;
   a.locked = 0;
   a.width = W - 2 * R;
@@ -68,7 +137,7 @@ RepairFit startFit(const Layout &pl) {
   a.len = L - 2 * R;
   a.v.reserve(pl.poses.size());
   for (auto p : pl.poses)
-    a.v.emplace_back(shapes[p.id], p);
+    a.v.emplace_back(source[p.id], p);
   return a;
 }
 bool saveFit(RepairFit &a, Layout &pl) {
@@ -378,7 +447,7 @@ double smooth(RepairFit &a, Layout &pl, int rounds) {
       p.push_back(b.c);
       ang.push_back(b.a);
     }
-    a.descend(a.total > 1 ? 90 : 180, 1 - a.len / x, 1 - a.width / y);
+    a.newton(20, 40, 1 - a.len / x, 1 - a.width / y, .01);
     if (x == len && y == width && t > 0 && a.total > .2 && a.total < 5000) {
       double maxChange = 0;
       for (int i = 0; i < int(a.v.size()); i++) {
@@ -582,12 +651,13 @@ Layout relocate(int target, int config, bool columns, bool mixed) {
 
 // The remaining loss is measured on the original sheet. A search draft
 // may be infeasible, and only saveFit can promote it to a complete layout.
-Layout untangle(RepairFit &opt, Layout &sol, double best, int steps = 180) {
+Layout untangle(RepairFit &opt, Layout &sol, double best, int steps = 180,
+                unsigned shake = 731) {
   Layout empty;
   sol.used = L;
   vector<int> tabu(sol.poses.size());
 
-  mt19937 randoms{731};
+  mt19937 randoms{shake};
   int age = 0;
   for (int k = 0; k < steps && !expired(); k++) {
     if (best > 1500 || (age >= 6 && best > 400) || (age >= 15 && best > 70))

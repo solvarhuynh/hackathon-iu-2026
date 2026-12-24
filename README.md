@@ -72,7 +72,7 @@ Lần đầu mở với thư viện, hệ thống tính mẫu đầu tiên trong
 | --- | --- | ---: | --- |
 | Nhanh | quick | 5 s | Ba cách khởi tạo, hộp bao và hai lượt tìm thêm bộ nếu còn thời gian |
 | Cân bằng | auto | 15 s | Giữ nhiều phương án, dời mảnh, xếp xen kẽ và thử cột nghiêng khi đủ điều kiện |
-| Thi đấu | auto | 110 s | Khe 1 mm, thêm nhiều độ mịn, tối ưu thứ tự cột và thử đổi thứ tự mảnh |
+| Thi đấu | auto | 116 s | Khe 1 mm, thêm nhiều độ mịn, tối ưu thứ tự cột và thử đổi thứ tự mảnh |
 | Chuyên sâu | deep | 90 s | Thử dải hẹp tới 0,8 mm, góc lệch ±1,5° và thêm lượt sửa bố trí |
 | Demo IU | viewer | 15 s | Chỉ xoay bội 90°, giữ khoảng trống quanh từng cạnh và giới hạn 400 mảnh đủ bộ để nạp vào trang minh họa |
 
@@ -89,7 +89,7 @@ Chuẩn bị môi trường và biên dịch trước khi tính giờ. Với má
 .venv/bin/python -m engine.cli data/iu/train/set_000000.json --check .cache/output.json
 ```
 
-Dùng `-` thay đường dẫn để đọc stdin. Nếu bỏ `-o`, stdout chỉ chứa JSON kết quả. CLI dùng bộ hẹn giờ Unix và nhận 1 đến 110 giây, mặc định 45 giây. Nên chừa thời gian cho khởi động, đọc và ghi tệp trong giới hạn 120 giây. Mã thoát của `--check` là 0 khi hợp lệ, 1 khi có lỗi bố trí, 2 khi lỗi đọc hoặc dữ liệu. Có thể dùng `npm run --silent solve -- <input.json> --quality auto --seconds 15 -o <output.json>` trong môi trường phát triển.
+Dùng `-` thay đường dẫn để đọc stdin. Nếu bỏ `-o`, stdout chỉ chứa JSON kết quả. CLI dùng bộ hẹn giờ Unix và nhận 1 đến 116 giây, mặc định 45 giây. Thời gian khởi động, kể cả lần biên dịch đầu tiên, được trừ vào ngân sách để cả chương trình xong trước 120 giây. Mã thoát của `--check` là 0 khi hợp lệ, 1 khi có lỗi bố trí, 2 khi lỗi đọc hoặc dữ liệu. Có thể dùng `npm run --silent solve -- <input.json> --quality auto --seconds 15 -o <output.json>` trong môi trường phát triển.
 
 Tệp xuất có duy nhất trường `placements`. Mỗi mảnh có `piece_id`, `set_id` và `vertices` đúng thứ tự hoặc `center` cho hình tròn. Lệnh `--check` báo lỗi định dạng (mã 2) nếu có trường thừa, lặp tên trường hoặc khai báo cả hai dạng tọa độ cho cùng một mảnh. Góc tọa độ ở dưới bên trái. Lượt giải không sử dụng tên tệp để tra cứu vị trí. JSON đã lưu trong lịch sử chỉ phục vụ mở lại hoặc giữ mảnh khi người dùng yêu cầu.
 
@@ -124,12 +124,18 @@ Các phép đo dùng 200 tệp tách khỏi 800 tệp huấn luyện trong [dữ
 | [**Thi đấu có ALNS, 110 giây**](models/benchmarks/alns-110.csv) | **3.869** | **83,65%** | **294,303 m²** |
 | [Thi đấu, lượt thử bổ sung](models/benchmarks/adaptive-110.csv) | 3.873 | 83,7274% | 292,906 m² |
 | [**Thi đấu, thêm độ rộng dải**](models/benchmarks/grid-110.csv) | **3.876** | **83,8013%** | **291,577 m²** |
+| Thi đấu, ghép làn bản đầu, 4 nhân máy chủ | 3.927 | 84,77% | 274,079 m² |
+| [**Thi đấu, ghép làn mới, 4 nhân máy chủ**](local/research/results/lan-v2/holdout-200.csv) | **3.955** | **85,32%** | **264,224 m²** |
+
+Bản đang có trong mã thêm hai hàng khác loại được khóa nhịp, bước gỡ chồng lấn nhanh hơn và [mặt bằng tự do](docs/GHEP-LAN.md) cho kit nhiều loại rập, với ngân sách 116 giây. Trên 101 tấm đã đo với bản này, tỷ lệ sử dụng vải tăng từ 85,24% lên **85,67%**, 11 tấm tăng và không tấm nào giảm. Ghép với 99 tấm đo ở phiên bản ngay trước đó thì cả 200 tấm đạt **85,77%**. [Kết quả từng tấm](local/research/results/lan-v4/holdout-200.csv).
+
+**Ghép làn theo khổ vải.** Chương trình lặp mỗi loại rập thành hàng lồng khít rồi chọn cách chồng các hàng vừa khổ 1.500 mm. Trên cùng 200 tấm và cùng loại máy chủ, bản mới xếp thêm **28 bộ** so với bản ghép làn đầu, không tấm nào giảm. [Phương pháp, kết quả và các hướng đã thử](docs/GHEP-LAN.md).
 
 Ở chế độ **Thi đấu 110 giây**, [kết quả đo trên 200 mẫu](docs/LICH-THI-DAU.md) ghi nhận 3.876 bộ, tỷ lệ sử dụng vải trung bình 83,8013% và tổng WA 291,5772 m². So với mốc 3.869 bộ của ALNS, nhóm xếp thêm 7 bộ, giảm 2,7258 m² vải thừa và tăng 0,1514 điểm phần trăm. Sau khi thử ALNS và đổi thứ tự cột, các lượt bổ sung giúp xếp thêm 5 bộ, tương ứng 1,8319 m². Thời gian giải trung bình tăng từ 42,17 lên 55,88 giây mỗi mẫu. Trên điện thoại, phiếu cắt hiển thị cách xếp của phương án đã giao, diện tích thừa và khe nhỏ nhất.
 
 **Cân bằng 15 giây.** Trên cùng 200 tấm, lịch mới xếp thêm **46 bộ**, giảm **19,752 m²** vải thừa so với bản 81,88%. Có 48 mẫu tăng số bộ, 150 mẫu giữ nguyên và 2 mẫu giảm. Mỗi tệp dùng trung bình 13,16 giây, trước đây 7,37 giây. Kiểm tra độc lập 88.727 mảnh từ 200 tệp xuất, khe nhỏ nhất 1,010 mm. [Chi tiết và cách đo lại](docs/CAN-BANG-15.md) · [Kết quả tổng hợp](models/benchmarks/balanced-15.json).
 
-Ở chế độ Cân bằng 15 giây, nhóm đạt 83,24% trên 48 mẫu đầu và 82,89% trên 152 mẫu tiếp theo với cùng cấu hình. Ở chế độ Thi đấu 110 giây, hai nhóm mẫu lần lượt đạt 84,09% và 83,71%. Nhóm đã dùng cả 200 mẫu để so sánh các phiên bản và chưa có điểm trên tập ẩn. Để đạt 85% trên cùng 200 tấm, nhóm còn cần giảm 36,428 m² vải thừa ở chế độ Cân bằng hoặc 21,5772 m² ở chế độ Thi đấu.
+Ở chế độ Cân bằng 15 giây, nhóm đạt 83,24% trên 48 mẫu đầu và 82,89% trên 152 mẫu tiếp theo với cùng cấu hình. Ở chế độ Thi đấu 110 giây, hai nhóm mẫu lần lượt đạt 84,09% và 83,71%. Nhóm đã dùng cả 200 mẫu để so sánh các phiên bản và chưa có điểm trên tập ẩn. Chế độ Thi đấu có ghép làn đạt 85,32% trên cùng 200 tấm. Chế độ Cân bằng còn cần giảm 36,428 m² vải thừa để đạt 85%.
 
 **Thử nén hai chiều.** Đặt `SEAMNEST_BIAXIAL=1` để thử xếp lại trên khổ rộng hơn 1% hoặc 2% rồi nén về kích thước gốc. [Kết quả từng nhóm và cách chạy lại](docs/NEN-HAI-CHIEU.md) được ghi riêng với mốc mặc định.
 

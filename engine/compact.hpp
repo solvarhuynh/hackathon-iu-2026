@@ -240,6 +240,95 @@ struct Squeeze {
     fill(g.begin(), g.begin() + 3 * locked, 0.);
     return val;
   }
+  // Newton steps on the same contact model. Only the contacts that overlap right now
+  // carry curvature, so conjugate gradients on them cost a fraction of a full sweep.
+  void newton(int outer, int inner, double strain, double strainY, double damp) {
+    const int size = 3 * v.size();
+    Vec u(size), g(size), trial(size), gt(size), dir(size), r(size), z(size), q(size), diag(size);
+    for (int i = locked; i < (int)v.size(); i++) {
+      u[3 * i] = -strain * v[i].c.x;
+      u[3 * i + 1] = -strainY * v[i].c.y;
+    }
+    ref = u;
+    double val = energy(u, g);
+    vector<Contact> act;
+    int slow = 0;
+    for (int it = 0; it < outer && val > 1e-7 && !expired(); ++it) {
+      act.clear();
+      std::fill(diag.begin(), diag.end(), weight + damp);
+      for (auto &e : constraints) {
+        int i = e.i, j = e.j;
+        double d = e.depth - e.x * u[i] - e.y * u[i + 1] - e.ra * u[i + 2];
+        if (j >= 0)
+          d += e.x * u[j] + e.y * u[j + 1] - e.rb * u[j + 2];
+        if (d <= 0)
+          continue;
+        act.push_back(e);
+        diag[i] += e.x * e.x, diag[i + 1] += e.y * e.y, diag[i + 2] += e.ra * e.ra;
+        if (j >= 0)
+          diag[j] += e.x * e.x, diag[j + 1] += e.y * e.y, diag[j + 2] += e.rb * e.rb;
+      }
+      for (int k = 0; k < 3 * locked; ++k)
+        diag[k] = 1e30;
+      std::fill(dir.begin(), dir.end(), 0.);
+      double rz = 0;
+      for (int k = 0; k < size; ++k)
+        r[k] = -g[k], z[k] = r[k] / diag[k], q[k] = z[k], rz += r[k] * z[k];
+      const double stop = rz * 1e-4;
+      Vec Aq(size);
+      for (int c = 0; c < inner && rz > stop && rz > 0; ++c) {
+        for (int k = 0; k < size; ++k)
+          Aq[k] = (weight + damp) * q[k];
+        for (auto &e : act) {
+          int i = e.i, j = e.j;
+          double t = e.x * q[i] + e.y * q[i + 1] + e.ra * q[i + 2];
+          if (j >= 0)
+            t -= e.x * q[j] + e.y * q[j + 1] - e.rb * q[j + 2];
+          Aq[i] += t * e.x, Aq[i + 1] += t * e.y, Aq[i + 2] += t * e.ra;
+          if (j >= 0)
+            Aq[j] -= t * e.x, Aq[j + 1] -= t * e.y, Aq[j + 2] += t * e.rb;
+        }
+        for (int k = 0; k < 3 * locked; ++k)
+          Aq[k] = 0;
+        double qAq = dp(q, Aq);
+        if (qAq <= 0)
+          break;
+        double alpha = rz / qAq, next = 0;
+        for (int k = 0; k < size; ++k) {
+          dir[k] += alpha * q[k];
+          r[k] -= alpha * Aq[k];
+          z[k] = r[k] / diag[k];
+          next += r[k] * z[k];
+        }
+        double beta = next / rz;
+        rz = next;
+        for (int k = 0; k < size; ++k)
+          q[k] = z[k] + beta * q[k];
+      }
+      double rate = 1, next = val;
+      for (int ls = 0; ls < 12 && !expired(); ++ls) {
+        for (int k = 0; k < size; ++k)
+          trial[k] = u[k] + rate * dir[k];
+        next = energy(trial, gt);
+        if (next < val)
+          break;
+        rate *= .5;
+      }
+      if (next >= val)
+        break;
+      slow = next > val * .98 ? slow + 1 : 0;
+      swap(u, trial);
+      swap(g, gt);
+      val = next;
+      if (slow >= 3)
+        break;
+    }
+    for (int i = locked; i < int(v.size()); i++) {
+      v[i].c = v[i].c + Vector2{u[3 * i], u[3 * i + 1]};
+      if (spin)
+        v[i].a += u[3 * i + 2] / v[i].scale;
+    }
+  }
   // Limited-memory BFGS, with backtracking on the current contact model.
   // The first 3*locked coordinates have zero gradient and never move.
   void descend(int steps, double strain, double strainY = 0) {

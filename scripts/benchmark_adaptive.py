@@ -46,7 +46,7 @@ def run(job):
             best = info["n"]
 
     start = time.monotonic()
-    plan = core.solve(p, 110, "auto", emit=emit)
+    plan = core.solve(p, core.LIMIT, "auto", emit=emit)
     seconds = time.monotonic() - start
     path = folder / f"{name}.json"
     stats = verified(p, path, plan)
@@ -112,6 +112,7 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("--part", choices=("pilot", "rest", "all"), default="all")
     parser.add_argument("--grid-retry", action="store_true")
+    parser.add_argument("--lanes", type=int, default=0, help="lane searches per file")
     args = parser.parse_args()
     for name in list(os.environ):
         if name.startswith("SEAMNEST_"):
@@ -121,6 +122,7 @@ def main():
     )
     if args.grid_retry:
         os.environ["SEAMNEST_GRID_RETRY"] = "1"
+    os.environ["SEAMNEST_LANES"] = str(args.lanes)
     bench = ROOT / "models/benchmarks"
     with (bench / "alns-110.csv").open() as f:
         ref = {r["file"]: r for r in csv.DictReader(f)}

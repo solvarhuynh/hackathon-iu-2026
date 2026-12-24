@@ -5,6 +5,9 @@ import { createServer } from "node:net";
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const args = process.argv.slice(2),
   action = args[0] || "--demo";
+// The CLI takes this start-up time off the 120 s limit, including a first build.
+if (action === "--solve")
+  process.env.SEAMNEST_STARTED = String(Date.now() / 1000 - process.uptime());
 const py = ".venv/bin/python",
   exe = ".cache/nest";
 const children = new Set();
@@ -89,6 +92,11 @@ if (
     "engine/columns.hpp",
     "engine/alns.hpp",
     "engine/weave.hpp",
+    "engine/place.hpp",
+    "engine/laneplan.hpp",
+    "engine/ties.hpp",
+    "engine/floor.hpp",
+    "engine/lanes.hpp",
   ].some((source) => statSync(exe).mtimeMs < statSync(source).mtimeMs)
 ) {
   const tmp = exe + "-" + process.pid;
@@ -176,6 +184,7 @@ if (["--solve", "--train", "--evaluate", "--portfolio"].includes(action)) {
       process.env.SEAMNEST_ADAPTIVE ??= "1";
       process.env.SEAMNEST_GRID_RETRY ??= "1";
       process.env.SEAMNEST_SPRINT ??= "1";
+      process.env.SEAMNEST_LANES ??= "auto";
     }
     if (action === "--ui-test") {
       run(py, ["tests/browser.py"]);

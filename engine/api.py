@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from . import tickets
-from .core import MODES, adaptive_enabled, solve
+from .core import FULL, LIMIT, MODES, adaptive_enabled, solve
 from .geometry import (
     ROOT,
     TRAIN,
@@ -134,7 +134,7 @@ class Run(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=200)
     data: dict
-    seconds: float = Field(ge=1, le=110, default=15)
+    seconds: float = Field(ge=1, le=LIMIT, default=15)
     gap: float = Field(ge=1, le=20, default=1)
     quality: Literal["quick", "auto", "deep", "viewer"] = "auto"
     locks: list[StrictInt] = Field(default_factory=list, max_length=28000)
@@ -422,7 +422,7 @@ def create(req: Run, request: Request):
             contest=(
                 contest_enabled()
                 and req.quality == "auto"
-                and req.seconds == 110
+                and req.seconds >= FULL
                 and req.gap == 1
             ),
             created=time.time(),

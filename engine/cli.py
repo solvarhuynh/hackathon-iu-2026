@@ -2,16 +2,32 @@
 
 import argparse
 import json
+import os
 import signal
 import sys
+import time
 from pathlib import Path
 
-from .core import solve
-from .geometry import Problem, check, read_placements
+START = time.time()  # before the heavy imports
+
+from .core import LIMIT, solve  # noqa: E402
+from .geometry import Problem, check, read_placements  # noqa: E402
 
 
 class OutOfTime(Exception):
     pass
+
+
+def allowance(seconds):
+    """Take the time since the program started off the 120 s limit. scripts/run.mjs
+    passes its own start, so compiling the solver on the first run counts as well."""
+    try:
+        begin = float(os.environ["SEAMNEST_STARTED"])
+    except (KeyError, ValueError):
+        begin = START
+    if not 0 <= START - begin < 600:
+        begin = START
+    return max(1.0, min(seconds, LIMIT + 1 - (time.time() - begin)))
 
 
 def main():
@@ -45,10 +61,14 @@ def main():
     def stop(*args):
         raise OutOfTime
 
+    if args.seconds <= LIMIT:  # solve() reports a value that is too large
+        budget = allowance(args.seconds)
+    else:
+        budget = args.seconds
     signal.signal(signal.SIGALRM, stop)
-    signal.setitimer(signal.ITIMER_REAL, min(112, max(1, args.seconds + 0.5)))
+    signal.setitimer(signal.ITIMER_REAL, budget + 0.5)
     try:
-        solve(p, args.seconds, args.quality, emit=remember)
+        solve(p, budget, args.quality, emit=remember)
     except OutOfTime:
         pass
     finally:

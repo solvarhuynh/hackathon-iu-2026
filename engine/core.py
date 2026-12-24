@@ -4,6 +4,7 @@ import subprocess
 import time
 
 from .geometry import ROOT, check, fit, placed, require
+from .race import LaneRace, workers
 
 BIN = ROOT / ".cache" / "nest"
 RANKER = ROOT / "models" / "compaction-rank.txt"
@@ -16,6 +17,11 @@ PORTIONS = 36
 CELLS = 37
 WEAVE = 38
 CONTACT = 39
+# The contest allows 120 s for the whole program. Leave 4 s for start-up, the last
+# check and the output file. From FULL seconds on, solve() runs the contest schedule.
+LIMIT = 116
+FULL = 100
+HANDOVER = 45
 # Search for the order of the two types after the 90 s portfolio.
 ORDER_PASS = (MIXED, 2.5, 20.0, 5)
 SPAN_PASS = (COLUMNS, 2.5, 20.0, 12)
@@ -259,6 +265,29 @@ def trial(
     )
 
 
+def decode(problem, text):
+    """Read one complete unpinned layout, numbering the kits piece by piece."""
+    head, *lines = text.splitlines()
+    n, used, pairs, filled, repairs, aborted, *_ = head.split()
+    seen = [0] * len(problem.ps)
+    plan = []
+    for line in lines:
+        i, a, x, y = line.split()
+        i = int(i)
+        sid = 1 + seen[i] // problem.ps[i]["quantity"]
+        seen[i] += 1
+        plan.append(placed(problem, (i, float(a), float(x), float(y)), sid))
+    require(len(plan) == int(n) * problem.m, "Thiếu mảnh khi ghép bộ.")
+    return plan, dict(
+        pairs=int(pairs),
+        filled=int(filled),
+        repairs=int(repairs),
+        used=round(max(0, float(used) - 1.01), 5),
+        limited=False,
+        aborted=bool(int(aborted)),
+    )
+
+
 def lattice(p, gap):
     """Stagger rows in either direction, using the available slack at the edge."""
     r = p.r[0]
@@ -337,7 +366,7 @@ def solve(
     from .predict import recommend
 
     require(
-        1 <= budget <= 110
+        1 <= budget <= LIMIT
         and quality in ("quick", "auto", "deep", "viewer")
         and 1 <= gap <= 20,
         "Cấu hình không hợp lệ.",
@@ -367,7 +396,7 @@ def solve(
         and os.getenv("SEAMNEST_SPRINT") == "1"
     )
     long_auto = eligible and quality == "auto" and budget >= 90
-    alns = long_auto and budget == 110 and os.getenv("SEAMNEST_ALNS") == "1"
+    alns = long_auto and budget >= FULL and os.getenv("SEAMNEST_ALNS") == "1"
     adaptive = alns and adaptive_enabled()
     mixed = long_auto and (alns or os.getenv("SEAMNEST_MIXED") == "1")
     columns = mixed or (long_auto and os.getenv("SEAMNEST_COLUMNS") == "1")
@@ -605,7 +634,7 @@ def solve(
 
     # Research only. Move one fine column trial ahead of the four slower
     # relocation passes. Keep its time cap and the phase count unchanged.
-    early = os.getenv("SEAMNEST_EARLY_COLUMNS") if mixed and budget == 110 else None
+    early = os.getenv("SEAMNEST_EARLY_COLUMNS") if mixed and budget >= FULL else None
     if extended:
         # Use both contact topologies. A successful pass raises the next
         # target. Keep the previous solution if either search runs out of time.
@@ -623,12 +652,12 @@ def solve(
             if not (early in ("base", "angles") and (step, variant) == (2.2, 2))
         )
 
-    # At 110 s keep the same first 90 s, even on slow machines. The last
+    # The contest schedule keeps the same first 90 s, even on slow machines. The last
     # pass only needs the number of complete sets, never their coordinates.
     ordered_index = len(schedule)
     retry_column_target = None
     retry_index = -1
-    if mixed and budget == 110:
+    if mixed and budget >= FULL:
         schedule.append(ORDER_PASS)
         if adaptive:
             schedule.append(ALNS_PASS)
@@ -648,121 +677,159 @@ def solve(
         # again when the previous pass has raised the target by one kit.
         schedule.extend(extra_passes(p, 0))
     attempted = set()
+    count = workers() if adaptive and not pins and gap == 1 else 0
+    race = LaneRace(p, gap, count, encode, decode, BIN) if count else None
 
-    # Repetition with the same seed and target would give the same layout.
-    for idx in range(len(schedule)):
-        if cancel() or remaining() < 0.18 or (bestn >= upper and best is not None):
-            break
-        reserve = ORDER_PASS[2] if idx < ordered_index < len(schedule) else 0
-        if reserve and remaining() - reserve < 0.18:
-            continue
-        # At lower densities, protect the time of the original repair passes.
-        # Move this single trial to the end, retaining the same phase count.
-        if idx == mixed_index and (bestn + 1) * p.area < 0.88 * p.sheet:
-            schedule.insert(ordered_index - 1, schedule.pop(idx))
-        if adaptive and idx >= tail:
-            if not best or remaining() < 0.65:
+    def poll():
+        """Accept a finished lane search and keep the workers on the next kit."""
+        if not race or best is None or time.monotonic() - start < 4:
+            return False
+        gained = False
+        while race.ready():
+            found = race.take()
+            if found and len(found[0]) > len(best):
+                accept(*found, 40, "Ghép làn theo khổ")
+                gained = True
+        # A better incumbent makes the current target obsolete.
+        if bestn < upper and (race.target != bestn + 1 or not race.active()):
+            race.start(bestn + 1, remaining() - 0.7)
+        return gained
+
+    try:
+        # Repetition with the same seed and target would give the same layout.
+        for idx in range(len(schedule)):
+            if cancel() or remaining() < 0.18 or (bestn >= upper and best is not None):
                 break
-            options = extra_passes(p, bestn + 1)
-            trial_spec = next((x for x in options if (bestn, x) not in attempted), None)
-            if trial_spec is None:
+            # Late passes rarely add a kit. Once the lane searches are running, hand
+            # this core to one more of them.
+            if race and race.active() and time.monotonic() - start > HANDOVER:
                 break
-            attempted.add((bestn, trial_spec))
-            schedule[idx] = trial_spec
-        mode, step, sec, rounds = schedule[idx]
-        if adaptive and idx == ordered_index:
-            # Keep a final ALNS slice even when the column search is slow.
-            sec = min(sec, max(0.5, remaining() - 10.2))
-        if idx == retry_index and (
-            retry_column_target != bestn + 1 or remaining() < 13.0
-        ):
-            continue
-        first_columns = (mode, step, rounds) == (
-            COLUMNS,
-            2.5,
-            2,
-        ) and idx < ordered_index
-        extra = idx == extra_index
-        if (
-            mode in (23, RANKED, RELOCATE, COLUMNS, MIXED, ALNS, WEAVE, CONTACT)
-            or extra
-        ) and (not best or remaining() - reserve < 0.50):
-            continue
-        if mode == WEAVE:
-            label = "Chia nhóm và xếp cụm lặp"
-        elif mode == CONTACT:
-            label = "Chọn góc theo đường biên"
-        elif mode == ALNS:
-            label = "Xếp lại từng nhóm rập"
-        elif mode == MIXED:
-            label = "Tìm thứ tự cột" if rounds == 5 else "Xếp xen kẽ hai loại mảnh"
-        elif mode == COLUMNS and rounds == 21:
-            label = "Chọn góc theo khổ vải"
-        elif mode == COLUMNS and rounds == 12:
-            label = "Ưu tiên mảnh chiếm khung lớn"
-        elif idx == retry_index:
-            label = "Thử lại cột bị ngắt"
-        elif mode == COLUMNS:
-            label = "Xếp cột nghiêng" if rounds == 4 else "Xếp lệch cột"
-        elif mode == RELOCATE:
-            label = "Dời mảnh và xếp lại"
-        elif mode == RANKED:
-            label = "Chọn sơ đồ để nén"
-        else:
-            label = MODES[mode]
-        if mode == RELOCATE and (extended or sprint) and rounds != 2:
-            label += " · " + (
-                ("lượt 1" if rounds == 1 else "lượt 2")
-                if extended
-                else ("biên hẹp" if rounds == 1 else "biên rộng")
-            )
-        elif any(i == mode for i, *_ in schedule[:idx]):
-            label += f" · {step:g} mm".replace(".", ",")
-        # The three learned starts run independently at training resolution.
-        refine = mode == 7 or (mode >= 11 and rounds > 0)
-        phase = dict(mode=mode, title=label, index=idx, total=len(schedule))
-        if adaptive and idx >= tail:
-            phase["adaptive"] = True
-        if mode in (RELOCATE, COLUMNS, MIXED, ALNS, WEAVE, CONTACT):
-            phase["strip_mm"] = step
-        if idx == ordered_index:
-            phase["ordered"] = True
-        if extra:
-            phase["extra"] = True
-        emit("phase", phase)
-        try:
-            plan, meta = trial(
-                p,
-                mode,
-                seconds=max(0.08, min(sec, remaining() - reserve - 0.15)),
-                gap=gap,
-                step=step,
-                pins=pins,
-                rounds=rounds,
-                warm=best if mode == 7 and best else (),
-                target=bestn + 1 if mode >= 11 and refine and best else 0,
-                cancel=cancel,
-            )
-        except subprocess.TimeoutExpired:
-            if first_columns:
-                retry_column_target = bestn + 1
-            emit("skip", dict(title=label, reason="Hết thời gian của lượt thử."))
-            continue
-        if cancel():
-            break
-        if plan is None or (not plan and meta["aborted"]):
-            if first_columns:
-                retry_column_target = bestn + 1
-            emit("skip", dict(title=label, reason="Chưa tìm được sơ đồ đủ bộ."))
-            continue
-        if refine and best and len(plan) <= len(best):
-            emit(
-                "skip",
-                dict(
-                    title=label,
-                    reason=f"Đã thử {meta['repairs']} lượt, chưa thêm được một bộ.",
-                ),
-            )
-            continue
-        accept(plan, meta, mode, label)
+            reserve = ORDER_PASS[2] if idx < ordered_index < len(schedule) else 0
+            if reserve and remaining() - reserve < 0.18:
+                continue
+            # At lower densities, protect the time of the original repair passes.
+            # Move this single trial to the end, retaining the same phase count.
+            if idx == mixed_index and (bestn + 1) * p.area < 0.88 * p.sheet:
+                schedule.insert(ordered_index - 1, schedule.pop(idx))
+            if adaptive and idx >= tail:
+                if not best or remaining() < 0.65:
+                    break
+                options = extra_passes(p, bestn + 1)
+                trial_spec = next(
+                    (x for x in options if (bestn, x) not in attempted), None
+                )
+                if trial_spec is None:
+                    break
+                attempted.add((bestn, trial_spec))
+                schedule[idx] = trial_spec
+            mode, step, sec, rounds = schedule[idx]
+            if adaptive and idx == ordered_index:
+                # Keep a final ALNS slice even when the column search is slow.
+                sec = min(sec, max(0.5, remaining() - 10.2))
+            if idx == retry_index and (
+                retry_column_target != bestn + 1 or remaining() < 13.0
+            ):
+                continue
+            first_columns = (mode, step, rounds) == (
+                COLUMNS,
+                2.5,
+                2,
+            ) and idx < ordered_index
+            extra = idx == extra_index
+            if (
+                mode in (23, RANKED, RELOCATE, COLUMNS, MIXED, ALNS, WEAVE, CONTACT)
+                or extra
+            ) and (not best or remaining() - reserve < 0.50):
+                continue
+            if mode == WEAVE:
+                label = "Chia nhóm và xếp cụm lặp"
+            elif mode == CONTACT:
+                label = "Chọn góc theo đường biên"
+            elif mode == ALNS:
+                label = "Xếp lại từng nhóm rập"
+            elif mode == MIXED:
+                label = "Tìm thứ tự cột" if rounds == 5 else "Xếp xen kẽ hai loại mảnh"
+            elif mode == COLUMNS and rounds == 21:
+                label = "Chọn góc theo khổ vải"
+            elif mode == COLUMNS and rounds == 12:
+                label = "Ưu tiên mảnh chiếm khung lớn"
+            elif idx == retry_index:
+                label = "Thử lại cột bị ngắt"
+            elif mode == COLUMNS:
+                label = "Xếp cột nghiêng" if rounds == 4 else "Xếp lệch cột"
+            elif mode == RELOCATE:
+                label = "Dời mảnh và xếp lại"
+            elif mode == RANKED:
+                label = "Chọn sơ đồ để nén"
+            else:
+                label = MODES[mode]
+            if mode == RELOCATE and (extended or sprint) and rounds != 2:
+                label += " · " + (
+                    ("lượt 1" if rounds == 1 else "lượt 2")
+                    if extended
+                    else ("biên hẹp" if rounds == 1 else "biên rộng")
+                )
+            elif any(i == mode for i, *_ in schedule[:idx]):
+                label += f" · {step:g} mm".replace(".", ",")
+            # The three learned starts run independently at training resolution.
+            refine = mode == 7 or (mode >= 11 and rounds > 0)
+            phase = dict(mode=mode, title=label, index=idx, total=len(schedule))
+            if adaptive and idx >= tail:
+                phase["adaptive"] = True
+            if mode in (RELOCATE, COLUMNS, MIXED, ALNS, WEAVE, CONTACT):
+                phase["strip_mm"] = step
+            if idx == ordered_index:
+                phase["ordered"] = True
+            if extra:
+                phase["extra"] = True
+            emit("phase", phase)
+            poll()
+            try:
+                plan, meta = trial(
+                    p,
+                    mode,
+                    seconds=max(0.08, min(sec, remaining() - reserve - 0.15)),
+                    gap=gap,
+                    step=step,
+                    pins=pins,
+                    rounds=rounds,
+                    warm=best if mode == 7 and best else (),
+                    target=bestn + 1 if mode >= 11 and refine and best else 0,
+                    cancel=(lambda: cancel() or race.won()) if race else cancel,
+                )
+            except subprocess.TimeoutExpired:
+                if first_columns:
+                    retry_column_target = bestn + 1
+                emit("skip", dict(title=label, reason="Hết thời gian của lượt thử."))
+                continue
+            if cancel():
+                break
+            if poll() and plan is None:
+                continue
+            if plan is None or (not plan and meta["aborted"]):
+                if first_columns:
+                    retry_column_target = bestn + 1
+                emit("skip", dict(title=label, reason="Chưa tìm được sơ đồ đủ bộ."))
+                continue
+            if refine and best and len(plan) <= len(best):
+                emit(
+                    "skip",
+                    dict(
+                        title=label,
+                        reason=f"Đã thử {meta['repairs']} lượt, chưa thêm được một bộ.",
+                    ),
+                )
+                continue
+            accept(plan, meta, mode, label)
+        # The schedule usually ends early. Let the lane searches use the rest.
+        if race:
+            race.widen(remaining() - 0.7)
+        while race and best is not None and bestn < upper and remaining() > 0.3:
+            poll()
+            if cancel() or not race.active():
+                break
+            time.sleep(0.05)
+    finally:
+        if race:
+            race.stop()
     return finish()

@@ -3,13 +3,18 @@
 // accepted contacts conservative even on narrow tips and concave edges.
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cmath>
+#include <cstring>
+#include <deque>
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <random>
+#include <tuple>
 #include <vector>
 using namespace std;
 using Clock = chrono::steady_clock;
@@ -999,7 +1004,13 @@ struct Solver {
 #include "relocate.hpp"
 #include "alns.hpp"
 #include "weave.hpp"
+#include "place.hpp"
+#include "laneplan.hpp"
+#include "ties.hpp"
+#include "lanes.hpp"
   Layout search(int upper, int lower, int rounds, double step) {
+    if (mode == 40)
+      return lower <= upper ? laneDrafts(lower, rounds) : Layout{};
     if (mode == 36 || mode == 37 || mode == 38)
       return lower <= upper ? weave(lower, rounds, mode) : Layout{};
     if (mode == 35 || mode == 39)

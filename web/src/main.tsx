@@ -632,14 +632,14 @@ function App() {
                     info.mixed &&
                     cfg.quality === "auto" &&
                     cfg.gap === 1 &&
-                    cfg.seconds === 110
+                    cfg.seconds === 116
                       ? "contest"
                       : cfg.quality
                   }
                   disabled={busy}
                   onChange={(e) => {
                     if (e.target.value === "contest") {
-                      setConfig({ quality: "auto", gap: 1, seconds: 110 });
+                      setConfig({ quality: "auto", gap: 1, seconds: 116 });
                       return;
                     }
                     const quality = e.target.value as Quality;
@@ -691,7 +691,7 @@ function App() {
                     setConfig({ ...cfg, seconds: +e.target.value })
                   }
                 >
-                  {[5, 15, 30, 45, 60, 90, 110].map((t) => (
+                  {[5, 15, 30, 45, 60, 90, 116].map((t) => (
                     <option key={t} value={t}>
                       {t} giây
                     </option>
