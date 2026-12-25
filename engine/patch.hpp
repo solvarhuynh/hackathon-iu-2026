@@ -37,18 +37,38 @@ struct Patch {
           add(j);
     }
   };
-  // Shared by all drafts of a search.
+  // Shared by all drafts of a search. A strip may hide the corners of a piece between two chords.
+  // How much is right differs from draft to draft, so there are several stocks.
   struct Stock {
     vector<vector<Turn>> plain, tilted;
     vector<double> area;
-    explicit Stock(const LaneSearch &z) {
+    double slack;
+    static void shrink(Profile &f, double give) {
+      for (int j = 0; j < f.size(); ++j) {
+        const double d = min(give, .25 * (f.r[j] - f.l[j]));
+        f.l[j] += d, f.r[j] -= d;
+      }
+    }
+    Stock(const LaneSearch &z, double hide, double give = 0) : slack(hide) {
       for (size_t i = 0; i < z.s.shapes.size(); ++i) {
-        plain.emplace_back(), tilted.emplace_back();
-        for (auto &q : z.s.singles[i])
-          plain[i].emplace_back(q.p);
-        for (auto &q : z.extra[i])
-          tilted[i].emplace_back(q.p);
-        area.push_back(z.s.shapes[i].area);
+        const Shape &s = z.s.shapes[i];
+        auto copy = [&](const vector<Item> &from) {
+          vector<Turn> to;
+          for (auto &q : from) {
+            Profile f = q.p;
+            if (slack != z.slack && from.size() > 1) {
+              f = Profile(int(i), s, q.p.a, false, 0, false, true);
+              if (!f.size() || f.size() > H)
+                continue;
+              sampleChords(f, s, slack);
+            }
+            shrink(f, give);
+            to.emplace_back(f);
+          }
+          return to;
+        };
+        plain.push_back(copy(z.s.singles[i])), tilted.push_back(copy(z.extra[i]));
+        area.push_back(s.area);
       }
     }
   };
@@ -81,10 +101,19 @@ struct Patch {
   vector<Piece> all, last;        // now, and at the last complete state
   deque<Profile> own;             // lane pieces that start between two strips
   vector<vector<Turn>> lattice;   // rotations that the lanes of this draft use, with both ends
+  // Free cells of the opened part, one column of bits per 4 mm with 64 empty strips at both ends.
+  static constexpr double cell = 4;
+  const int words = H / 64 + 3;
+  double origin = 0;
+  int cells = 0;
+  vector<uint64_t> sky;
+  // The free part that slide() used last in every strip, and the end of the part before it.
+  Vec partL, partR, partP;
+  int blocker = 0;    // strip that stopped the piece last time, it often stops the next row too
   int age = 0;
 
   Patch(LaneSearch &z, const Stock &types, const Branch &b, unsigned seed)
-      : stock(types), rng(seed), strip(H), room(H), lattice(types.area.size()) {
+      : stock(types), rng(seed), strip(H), room(H), lattice(types.area.size()), partL(H), partR(H), partP(H) {
     for (size_t i = 0; i < b.laid; ++i)
       for (double turn : {0., pi}) {
         const Pose &p = b.plan.poses[i];
@@ -96,7 +125,7 @@ struct Patch {
         Profile f(p.id, z.s.shapes[p.id], p.a + turn, false, 0, false, true);
         if (!f.size() || f.size() > H)
           continue;
-        z.s.sampleChords(f, z.s.shapes[p.id], z.slack);
+        sampleChords(f, z.s.shapes[p.id], types.slack);
         set.emplace_back(f);
       }
     for (auto &p : b.plan.poses) {
@@ -107,24 +136,107 @@ struct Patch {
       int row = int(floor(at + 1e-4)), sub = int(lround(8 * (at - row)));
       if (sub == 8)
         ++row, sub = 0;
-      if (!sub)
+      if (!sub && all.size() >= b.laid)
         for (auto *set : {&stock.plain[p.id], &stock.tilted[p.id]})
           for (auto &t : *set)
             if (abs(t.f.a - p.a) < 1e-9)
               q.f = &t.f;
       if (!q.f) {
         own.push_back(z.marks(p.id, p.a, sub));
-        q.f = &own.back(), q.lane = true;
+        q.f = &own.back();
       }
       q.row = clamp(row, 0, max(0, H - q.f->size())), q.x = p.x + R - q.f->x;
+      q.lane = all.size() < b.laid;
       all.push_back(q);
     }
     for (size_t i = 0; i < all.size(); ++i)
       put(i);
     begin();
   }
+  // A layout with its true positions. Every piece is smaller by half the tolerance on each side.
+  Patch(const LaneSearch &z, const Stock &types, const vector<Pose> &poses, size_t laid, double tol, unsigned seed)
+      : stock(types), rng(seed), wall(L), strip(H), room(H), lattice(types.area.size()), partL(H), partR(H), partP(H) {
+    for (size_t i = 0; i < min(laid, poses.size()); ++i)
+      for (double turn : {0., pi}) {
+        const Pose &p = poses[i];
+        auto same = [&](const Turn &t) { return abs(remainder(t.f.a - p.a - turn, 2 * pi)) < .02; };
+        auto &set = lattice[p.id];
+        auto &plain = stock.plain[p.id];
+        if (set.size() > 7 || any_of(set.begin(), set.end(), same) || any_of(plain.begin(), plain.end(), same))
+          continue;
+        Profile f(p.id, z.s.shapes[p.id], p.a + turn, true);
+        if (!f.size() || f.size() > H)
+          continue;
+        sampleChords(f, z.s.shapes[p.id], 0);
+        Stock::shrink(f, tol / 2);
+        set.emplace_back(f);
+      }
+    for (size_t i = 0; i < poses.size(); ++i) {
+      Piece q;
+      q.id = poses[i].id, q.lane = i < laid;
+      all.push_back(q);
+      stand(int(i), z.s.shapes[q.id], poses[i], R - tol / 2);
+    }
+  }
   Patch(const Patch &) = delete; // pieces point into own
+  // Put a piece where it really stands, cut at the middle of the strips and wider by some mm.
+  void stand(int i, const Shape &s, const Pose &p, double wider) {
+    auto &q = all[i];
+    if (q.in)
+      take(i);
+    Profile f = slice(q.id, s, p, wider, q.row);
+    if (size_t(i) < own.size())
+      own[i] = std::move(f);
+    else
+      own.push_back(std::move(f));
+    q.f = &own[i], q.x = p.x + R - q.f->x;
+    put(i);
+  }
+  static Profile slice(int id, const Shape &s, const Pose &p, double wider, int &row) {
+    Profile f(id, s, p.a, true);
+    const double c = cos(p.a), b = sin(p.a), up = p.y + R;
+    auto rot = [&](Point q) { return Point{c * q.x - b * q.y + f.x, b * q.x + c * q.y + up}; };
+    double y0 = inf, y1 = -inf;
+    for (auto v : s.v) {
+      const double y = rot(v).y;
+      y0 = min(y0, y), y1 = max(y1, y);
+    }
+    row = clamp(int(ceil((y0 - wider) / dy - .5)), 0, H - 1);
+    const int last = clamp(int(floor((y1 + wider) / dy - .5)), row, H - 1), n = last - row + 1;
+    f.l.assign(n, inf), f.r.assign(n, -inf);
+    auto prev = rot(s.v.back());
+    for (auto v : s.v) {
+      auto q = rot(v);
+      if (q.y != prev.y) {
+        const int a1 = max(row, int(ceil(min(q.y, prev.y) / dy - .5))), a2 = min(last, int(floor(max(q.y, prev.y) / dy - .5)));
+        const double slope = (q.x - prev.x) / (q.y - prev.y), t = wider * min(2., sqrt(1 + slope * slope));
+        for (int j = a1; j <= a2; ++j) {
+          const double x = q.x + slope * ((j + .5) * dy - q.y);
+          f.l[j - row] = min(f.l[j - row], x - t), f.r[j - row] = max(f.r[j - row], x + t);
+        }
+      }
+      prev = q;
+    }
+    // Strips just outside the outline get the width of the next one.
+    int good = -1;
+    for (int j = 0; j < n && good < 0; ++j)
+      if (f.l[j] < f.r[j])
+        good = j;
+    for (int j = 0; j < n; ++j)
+      if (f.l[j] < f.r[j])
+        good = j;
+      else if (good >= 0)
+        f.l[j] = f.l[good], f.r[j] = f.r[good];
+      else
+        f.l[j] = 0, f.r[j] = f.w;
+    f.y = up - row * dy;
+    return f;
+  }
 
+  Pose pose(int i) const {
+    const auto &q = all[i];
+    return {q.id, q.f->a, q.x + q.f->x - R, q.row * dy + q.f->y - R};
+  }
   double far() const {
     double x = 0;
     for (auto &q : all)
@@ -162,18 +274,28 @@ struct Patch {
     // Neighbours may overlap by the rounding, so the ends are only almost sorted.
     return i && v[i - 1].r > x ? i - 1 : i;
   }
+  // Set or clear the cells of a strip with their middle between l and r.
+  void paint(int row, double l, double r, bool free) {
+    const int a = max(0, int(ceil((l - origin) / cell - .5))), b = min(cells - 1, int(floor((r - origin) / cell - .5)));
+    const uint64_t bit = uint64_t(1) << (row & 63);
+    uint64_t *at = sky.data() + a * words + (row >> 6) + 1;
+    for (int c = a; c <= b; ++c, at += words)
+      *at = free ? *at | bit : *at & ~bit;
+  }
   // List the free parts between lo and hi with their true ends.
   void open(int from, int to, double lo, double hi) {
+    origin = lo, cells = int((hi - lo) / cell) + 2;
+    sky.assign(size_t(cells) * words, 0);
     for (int j = max(0, from); j < min(H, to); ++j) {
       auto &out = room[j];
       const auto &v = strip[j];
-      out.clear();
+      out.clear(), partR[j] = -inf;
       size_t i = after(v, lo);
       double end = i ? v[i - 1].r : 0;
       while (end < hi) {
         const double l = i < v.size() ? v[i].l : wall;
         if (l > end + .5)
-          out.push_back({end, l});
+          out.push_back({end, l}), paint(j, end, l, true);
         if (i == v.size())
           break;
         end = max(end, v[i++].r);
@@ -184,6 +306,8 @@ struct Patch {
     for (int j = 0; j < q.f->size(); ++j) {
       auto &v = room[q.row + j];
       const double l = q.x + q.f->l[j], r = q.x + q.f->r[j];
+      paint(q.row + j, l, r, false);
+      partR[q.row + j] = -inf;
       for (size_t i = 0; i < v.size(); ++i) {
         const Gap g = v[i];
         if (g.r <= l || g.l >= r)
@@ -201,58 +325,76 @@ struct Patch {
     }
   }
   // Move x to the right until the piece is free. False beyond the limit.
-  bool slide(const Turn &q, int y, double &x, double limit) const {
+  bool slide(const Turn &q, int y, double &x, double limit) {
     const Profile &f = q.f;
     const int k = f.size();
     if (x > limit)
       return false;
-    for (int t = 0, good = 0; good < k; t = t + 1 == k ? 0 : t + 1) {
-      const int j = q.seq[t];
+    int good = 0;
+    auto fits = [&](int j) {
       const double r = x + f.r[j] - 1e-6, need = f.r[j] - f.l[j] - 1e-6;
-      const auto &v = room[y + j];
-      auto g = find_if(v.begin(), v.end(), [&](auto &a) { return a.r >= r && a.r - a.l >= need; });
-      if (g == v.end())
+      double end = -inf;
+      for (auto &g : room[y + j]) {
+        if (g.r >= r && g.r - g.l >= need) {
+          partL[y + j] = g.l, partR[y + j] = g.r, partP[y + j] = end;
+          if (g.l > x + f.l[j] + 1e-6)
+            x = g.l - f.l[j], good = 0;
+          ++good;
+          return x <= limit;
+        }
+        end = g.r;
+      }
+      return false;
+    };
+    // Whether every strip still lies in the part that was used last. One pass without branches.
+    auto calm = [&] {
+      const double *l = partL.data() + y, *r = partR.data() + y, *p = partP.data() + y, *fl = f.l.data(), *fr = f.r.data();
+      double worst = -inf;
+      for (int j = 0; j < k; ++j)
+        worst = max(worst, max(max(x + fr[j] - r[j], l[j] - x - fl[j]), p[j] - x - fr[j] + 2e-6));
+      return worst <= 1e-6;
+    };
+    if (const int j = blocker - y; j >= 0 && j < k && !fits(j))
+      return false;
+    good = 0;
+    for (int t = 0; good < k; t = t + 1 == k ? 0 : t + 1) {
+      if (!fits(q.seq[t])) {
+        blocker = y + q.seq[t];
         return false;
-      if (g->l > x + f.l[j] + 1e-6) {
-        x = g->l - f.l[j], good = 1;
-        if (x > limit)
-          return false;
-      } else
-        ++good;
+      }
+      if (good == 6 && calm())
+        return true;
     }
     return true;
   }
-  // Mean empty length on both sides of a free piece, and how far it can still go right.
+  // Mean empty length on both sides of the piece after slide(), moved on by some mm in the same
+  // free parts. Also tells how far it can still go right.
   double loose(const Profile &f, int y, double x, double &right) const {
-    double sum = 0;
-    right = wall - f.w - x;
-    for (int j = 0; j < f.size(); ++j) {
-      const double l = x + f.l[j], r = x + f.r[j];
-      const auto &v = room[y + j];
-      auto g = find_if(v.begin(), v.end(), [&](auto &a) { return a.r >= r - 1e-5; });
-      if (g == v.end())
-        continue;
-      sum += clamp(l - g->l, 0., 40.) + clamp(g->r - r, 0., 40.);
-      right = min(right, g->r - r);
+    double sum = 0, least = wall - f.w - x;
+    const int k = f.size();
+    const double *from = partL.data() + y, *to = partR.data() + y, *fl = f.l.data(), *fr = f.r.data();
+    for (int j = 0; j < k; ++j) {
+      const double l = x + fl[j] - from[j], r = to[j] - x - fr[j];
+      sum += min(max(l, 0.), 40.) + min(max(r, 0.), 40.);
+      least = min(least, r);
     }
-    return sum / f.size();
+    right = least;
+    return sum / k;
   }
   // Mean empty height above and below a free piece, at most 40 mm each.
   double tall(const Turn &q, int y, double x) const {
-    const int most = max(1, int(40 / dy));
+    const int most = clamp(int(40 / dy), 1, 60);
     int sum = 0;
     for (int c = 0; c < Turn::columns; ++c) {
-      const double at = x + q.f.w * (c + .5) / Turn::columns;
-      auto empty = [&](int j) {
-        if (j < 0 || j >= H)
-          return false;
-        const auto g = find_if(room[j].begin(), room[j].end(), [&](auto &a) { return a.r > at; });
-        return g != room[j].end() && g->l < at;
+      const int at = clamp(int((x + q.f.w * (c + .5) / Turn::columns - origin) / cell), 0, cells - 1);
+      // 64 strips from this one on, bit 0 is strip j. Strips outside the cloth are not free.
+      auto strips = [&](int j) {
+        const uint64_t *w = sky.data() + at * words + (j >> 6) + 1;
+        const int s = j & 63;
+        return w[0] >> s | (w[1] << 1) << (63 - s);
       };
-      for (int k = 0; k < most && empty(y + q.high[c] + 1 + k); ++k)
-        ++sum;
-      for (int k = 0; k < most && empty(y + q.low[c] - 1 - k); ++k)
-        ++sum;
+      const uint64_t up = ~strips(y + q.high[c] + 1), down = ~strips(y + q.low[c] - 64);
+      sum += min(most, up ? __builtin_ctzll(up) : 64) + min(most, down ? __builtin_clzll(down) : 64);
     }
     return sum * dy / Turn::columns;
   }
@@ -262,13 +404,13 @@ struct Patch {
     auto look = [&](const Turn &q) {
       const Profile &f = q.f;
       const double limit = min(x1, wall - f.w);
+      const double part = leftmost ? .3 : 1;
       auto rate = [&](int y, double x, double &right, double bonus) {
-        double v = loose(f, y, x, right);
+        double v = part * loose(f, y, x, right) - bonus;
         if (leftmost)
-          v = .3 * v + .1 * x;
-        v -= bonus;
+          v += .1 * x;
         if (v < best.score)
-          v += (leftmost ? .3 : 1) * tall(q, y, x);
+          v += part * tall(q, y, x);
         if (v < best.score)
           best = {&f, y, x, v};
       };
@@ -298,20 +440,36 @@ struct Patch {
         look(q);
     return best;
   }
-  // One joint void is worth more than many slivers.
-  double voids(int from, int to) const {
+  // One joint void is worth more than many slivers. Counts the gaps between lo and hi.
+  double voids(int from, int to, double lo, double hi) const {
     double v = 0;
     for (int j = max(0, from); j < min(H, to); ++j) {
-      double end = 0;
-      auto count = [&](double l) {
-        const double g = clamp(l - end, 0., 120.);
+      const auto &row = strip[j];
+      size_t i = after(row, lo);
+      double end = i ? row[i - 1].r : 0;
+      for (;; ++i) {
+        const double l = i < row.size() ? row[i].l : wall, g = clamp(l - end, 0., 120.);
         v += g * g;
-      };
-      for (auto &i : strip[j])
-        count(i.l), end = max(end, i.r);
-      count(wall);
+        if (l >= hi || i >= row.size())
+          break;
+        end = max(end, row[i].r);
+      }
     }
     return v * dy / 120;
+  }
+  // Middle of the widest of some gaps, and its strip.
+  pair<double, int> gap(int tries) {
+    double x = 0, widest = -1;
+    int row = 0;
+    for (int t = 0; t < tries; ++t) {
+      const int j = rng() % H;
+      const auto &v = strip[j];
+      const size_t k = rng() % (v.size() + 1);
+      const double l = k ? v[k - 1].r : 0, r = k < v.size() ? v[k].l : wall;
+      if (r - l > widest)
+        widest = r - l, x = (l + r) / 2, row = j;
+    }
+    return {x, row};
   }
   // Refill one window. Returns true when no piece waits outside any more.
   bool step(double heat) {
@@ -321,17 +479,7 @@ struct Patch {
         out.push_back(i);
     if (out.empty())
       return true;
-    // The window goes to a void, more often to a large one.
-    double cx = 0, widest = -1;
-    int cy = 0;
-    for (int t = 0; t < 6; ++t) {
-      const int j = rng() % H;
-      const auto &v = strip[j];
-      const size_t k = rng() % (v.size() + 1);
-      const double l = k ? v[k - 1].r : 0, r = k < v.size() ? v[k].l : wall;
-      if (r - l > widest)
-        widest = r - l, cx = (l + r) / 2, cy = j;
-    }
+    const auto [cx, cy] = gap(6); // more often a large void
     const double wx = 40 + rng() % 220, wy = (40 + rng() % 220) / dy;
     const bool lanes = rng() % 10 < 3; // pieces of a lattice rarely find a better place
     for (size_t i = 0; i < all.size(); ++i) {
@@ -356,9 +504,6 @@ struct Patch {
       y0 = min(y0, q.row), y1 = max(y1, q.row + q.f->size());
       gain -= stock.area[q.id];
     }
-    const double before = voids(y0 - 60, y1 + 60);
-    for (int i : gone)
-      take(i);
     vector<int> todo = gone;
     todo.insert(todo.end(), out.begin(), out.end());
     // Large pieces first, with more or less noise.
@@ -372,6 +517,9 @@ struct Patch {
           longest = max(longest, t.f.w), tallest = max(tallest, t.f.size());
     }
     sort(turns.begin(), turns.end());
+    const double loose0 = voids(y0 - 60, y1 + 60, x0 - 60, x1 + longest);
+    for (int i : gone)
+      take(i);
     open(y0 - 27, y1 + tallest + 12, x0 - 60, x1 + longest);
     const bool leftmost = rng() % 3 == 0;
     vector<char> hopeless(stock.area.size());
@@ -390,7 +538,7 @@ struct Patch {
       added.push_back(i);
       gain += stock.area[q.id];
     }
-    const double worse = -gain - .3 * (voids(y0 - 60, y1 + 60) - before);
+    const double worse = -gain - .3 * (voids(y0 - 60, y1 + 60, x0 - 60, x1 + longest) - loose0);
     if (worse <= 0 || exp(-worse / heat) > (rng() % 100000) / 100000.)
       return outside() == 0;
     for (int i : added)
@@ -398,6 +546,49 @@ struct Patch {
     for (size_t k = 0; k < gone.size(); ++k)
       all[gone[k]] = old[k], put(gone[k]);
     return false;
+  }
+  // Put the pieces back into the boxes, one box after the other. False if one finds no place.
+  template <class Box> bool reseat(const vector<Box> &boxes, const vector<int> &gone, const vector<Piece> &old) {
+    const double noise = (rng() % 3) * .35;
+    vector<pair<double, int>> turns;
+    double longest = 0, tallest = 0;
+    for (int i : gone) {
+      const int id = all[i].id;
+      turns.push_back({-stock.area[id] * exp(noise * (rng() % 2001) / 1000.), i});
+      for (auto *set : initializer_list<const vector<Turn> *>{&stock.plain[id], &stock.tilted[id], &lattice[id]})
+        for (auto &t : *set)
+          longest = max(longest, t.f.w), tallest = max(tallest, t.f.size() * dy);
+    }
+    sort(turns.begin(), turns.end());
+    const bool leftmost = rng() % 3 == 0;
+    for (auto &b : boxes) {
+      double x0 = b.x0 + 30, x1 = b.x1 - 30, y0 = b.y0 + 30, y1 = b.y1 - 30;
+      for (auto &q : old) {
+        const double cx = q.x + q.f->w / 2, cy = (q.row + q.f->size() / 2.) * dy;
+        if (cx < b.x0 - 30 || cx > b.x1 + 30 || cy < b.y0 - 30 || cy > b.y1 + 30)
+          continue;
+        x0 = min(x0, q.x), x1 = max(x1, q.x + q.f->w);
+        y0 = min(y0, q.row * dy), y1 = max(y1, (q.row + q.f->size()) * dy);
+      }
+      const int r0 = int((y0 - 45) / dy), r1 = int((y1 - 6) / dy);
+      open(int((y0 - 100) / dy), int((y1 + tallest + 48) / dy), x0 - 60, x1 + longest);
+      vector<char> hopeless(stock.area.size());
+      for (auto &[key, i] : turns) {
+        auto &q = all[i];
+        if (q.in || hopeless[q.id])
+          continue;
+        const Spot p = search(q.id, x0 - 45, x1 - 10, r0, r1, leftmost);
+        if (!p.f) {
+          if (&b == &boxes.back())
+            return false;
+          hopeless[q.id] = 1;
+          continue;
+        }
+        q.f = p.f, q.row = p.row, q.x = p.x;
+        put(i), close(q);
+      }
+    }
+    return true;
   }
   // Move the wall in from a complete state.
   void begin() {
@@ -432,12 +623,17 @@ struct Patch {
     for (int j = 0; j < H; ++j)
       for (auto &i : strip[j])
         b.rows[j].mark(i.l, i.r);
-    for (auto &q : all) {
-      if (!q.in)
-        continue;
-      b.starts[q.row] = b.ends[q.row + q.f->size()] = q.id;
-      b.plan.poses.push_back({q.id, q.f->a, q.x + q.f->x - R, q.row * dy + q.f->y - R});
-      b.plan.used = max(b.plan.used, q.x + q.f->w);
+    for (bool lane : {true, false}) { // what is left of the lanes comes first
+      for (size_t i = 0; i < all.size(); ++i) {
+        const auto &q = all[i];
+        if (!q.in || q.lane != lane)
+          continue;
+        b.starts[q.row] = b.ends[q.row + q.f->size()] = q.id;
+        b.plan.poses.push_back(pose(int(i)));
+        b.plan.used = max(b.plan.used, q.x + q.f->w);
+      }
+      if (lane)
+        b.laid = b.plan.poses.size();
     }
     return b;
   }

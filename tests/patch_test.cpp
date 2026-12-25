@@ -42,7 +42,7 @@ int main() {
     draft.plan.poses.push_back({id, 0, (pair / 3) * 460. + 280 * id + f.x - R, (pair % 3) * 80 * dy + f.y - R});
   }
 
-  const Solver::Patch::Stock stock(z);
+  const Solver::Patch::Stock stock(z, z.slack);
   Solver::Patch patch(z, stock, draft, 7);
   const double before = patch.wall + Solver::Patch::advance;
   int wins = 0;

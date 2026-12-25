@@ -97,6 +97,7 @@ if (
     "engine/ties.hpp",
     "engine/tune.hpp",
     "engine/patch.hpp",
+    "engine/polish.hpp",
     "engine/bands.hpp",
     "engine/lanes.hpp",
   ].some((source) => statSync(exe).mtimeMs < statSync(source).mtimeMs)

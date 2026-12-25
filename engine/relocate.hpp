@@ -150,13 +150,16 @@ void densify() {
     s.v = std::move(fine);
   }
 }
-RepairFit startFit(const Layout &pl) {
+// The gap arrives .01 mm wider than asked for. Aim close to the real one, the pieces of a row then
+// win back up to a millimetre. Whatever saveFit() accepts keeps 1.0005 mm where 1 mm is asked.
+static constexpr double aim = -.0085, wall = .0015, miss = .001;
+RepairFit startFit(const Layout &pl, double cloth = 0) {
   auto &source = denseShapes.empty() ? shapes : denseShapes;
   RepairFit a;
   a.locked = 0;
-  a.width = W - 2 * R;
-  a.clearance = 2 * R + .025;
-  a.margin = .035;
+  a.width = (cloth > 0 ? cloth : W) - 2 * R;
+  a.clearance = 2 * R + aim;
+  a.margin = wall;
   a.len = L - 2 * R;
   a.v.reserve(pl.poses.size());
   for (auto p : pl.poses)
@@ -164,12 +167,12 @@ RepairFit startFit(const Layout &pl) {
   return a;
 }
 bool saveFit(RepairFit &a, Layout &pl) {
-  if (a.violation >= .02)
+  if (a.violation >= miss)
     return false;
   // A final pass through the common exact predicates protects against
   // numerical differences from the cached polygon traversal.
   if (!static_cast<compaction::Squeeze &>(a).linearize(a.clearance + 1.) ||
-      a.violation >= .02 || a.crosses())
+      a.violation >= miss || a.crosses())
     return false;
   pl.used = 0;
   for (int i = 0; i < int(a.v.size()); i++) {

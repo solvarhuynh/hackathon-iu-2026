@@ -24,6 +24,7 @@ native = [
     "ties.hpp",
     "tune.hpp",
     "patch.hpp",
+    "polish.hpp",
     "place.hpp",
     "bands.hpp",
     "lanes.hpp",

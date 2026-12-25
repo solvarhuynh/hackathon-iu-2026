@@ -190,7 +190,7 @@ struct Squeeze {
         int j = indices[r];
         if (v[j].low.x > v[i].high.x + pad)
           break;
-        if (v[j].low.y > v[i].high.y + pad || v[i].low.y > v[j].high.y + pad)
+        if (v[j].low.y > v[i].high.y + pad || v[i].low.y > v[j].high.y + pad || (i < locked && j < locked))
           continue;
         contactFn(i, j, pad);
         contactFn(j, i, pad);

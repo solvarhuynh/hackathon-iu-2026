@@ -2,7 +2,7 @@
 
 Trên 200 tấm kiểm chứng, lượt ghép làn đưa tỷ lệ sử dụng vải ở chế độ Thi đấu từ **84,77%** lên **85,32%**, tức thêm 28 bộ và giảm 9,855 m² vải thừa. Có 28 tấm tăng một bộ, không tấm nào giảm. Đợt này chỉ chọn tham số trên tập huấn luyện, không dùng 200 tấm đó.
 
-Bản hiện tại đạt **86,37%**, 4.001 bộ trên cùng 200 tấm, và **86,44%** trên 1.000 tấm công khai. Phần [Sửa cục bộ bản nháp](#sửa-cục-bộ-bản-nháp) ghi thay đổi mới nhất và số đo đầy đủ.
+Bản hiện tại đạt **87,03%**, 4.028 bộ trên cùng 200 tấm. Phần [Khổ cao hơn, ép sớm và gỡ từng nhóm mảnh](#khổ-cao-hơn-ép-sớm-và-gỡ-từng-nhóm-mảnh) ghi thay đổi mới nhất và số đo đầy đủ. Lần đo đủ 1.000 tấm gần nhất dùng bản [Sửa cục bộ](#sửa-cục-bộ-bản-nháp), đạt 86,44%.
 
 ## Vì sao cần thêm cách này?
 
@@ -13,8 +13,10 @@ Các lượt trước đặt từng mảnh hoặc từng cột, nên mỗi loạ
 1. **Lập danh sách làn.** Với mỗi loại rập, [laneplan.hpp](../engine/laneplan.hpp) thử 360 góc, cách nhau 0,5°. Ở mỗi góc có ba kiểu làn: lặp một hướng, lặp hai hướng ngược nhau, và nhiều hàng so le. Khoảng lệch được tính trên các dải rộng 0,6 mm, đã cộng khe.
 2. **Chồng làn theo khổ.** Mỗi cách chồng làn là một lời giải của bài toán cái túi với sức chứa 1.500 mm. Phương pháp sinh cột dùng giá trị hiện tại của từng loại rập để tìm cách chồng tiếp theo.
 3. **Chia đoạn theo chiều dài.** Tấm vải được chia thành một đến bốn đoạn, mỗi đoạn dùng một cách chồng. Một bài toán quy hoạch tuyến tính nhỏ tính chiều dài từng đoạn. Ở một số tiến trình, làn giống nhau ở hai đoạn được nối liền để bớt một mối nối.
-4. **Dựng và cải thiện sơ đồ nháp.** [lanes.hpp](../engine/lanes.hpp) đặt mỗi làn như một khối cứng rồi lấp các mảnh còn thiếu. Chương trình thêm bớt mảnh ở đầu làn, đổi thứ tự, quay làn 180° hoặc đổi chỗ các đoạn. Lúc đầu có tám phương án song song, sau đó còn bốn, hai và một.
-5. **Sửa về đúng khổ.** Khi sơ đồ nháp dài hơn tấm vải dưới 125 mm, bước nén trong [relocate.hpp](../engine/relocate.hpp) gỡ chồng lấn. Chỉ sơ đồ đạt đủ khe trên đường biên gốc mới được trả về. Python kiểm tra lại lần nữa trước khi nhận.
+4. **Chia dải.** [bands.hpp](../engine/bands.hpp) lập thêm kiểu kế hoạch thứ hai: cắt khổ vải thành hai đến bốn dải ngang, mỗi dải một chuỗi làn riêng. [tune.hpp](../engine/tune.hpp) chỉnh cả hai kiểu bằng đường viền hai đầu làn.
+5. **Dựng nháp.** [lanes.hpp](../engine/lanes.hpp) đặt mỗi làn như một khối cứng rồi lấp các mảnh còn thiếu. Bản nháp nằm trên tấm cao hơn tấm thật 8 đến 16 mm.
+6. **Đua.** Mỗi bản nháp được sửa ngắn trong 0,25 đến 2 giây bằng [patch.hpp](../engine/patch.hpp), rồi ép thử vào tấm thật bằng [relocate.hpp](../engine/relocate.hpp). Bản nào còn chồng lấn ít nhất thì đi tiếp và sinh biến thể.
+7. **Gỡ từng nhóm mảnh.** Sơ đồ chỉ còn chồng nhẹ được [polish.hpp](../engine/polish.hpp) sửa từng chỗ. Chỉ sơ đồ đạt đủ khe trên đường biên gốc mới được trả về. Python kiểm tra lại lần nữa trước khi nhận.
 
 ## Thay đổi có tác dụng nhất: phạt đầu làn vừa đủ
 
@@ -85,9 +87,11 @@ Chỉ 4 trong 99 tấm có lần tăng cuối sau giây thứ 60, và không t�
 
 ## Mặt bằng tự do cho kit nhiều loại rập
 
+> Phần này ghi lại bản v4. Từ ngày 25/12/2026, [chia dải độc lập](#chia-dải-độc-lập) đã thay cho mặt bằng tự do và `floor.hpp` không còn trong `engine/`.
+
 Bước lập kế hoạch chỉ chọn một đến bốn đoạn, và mỗi đoạn chiếm hết khổ vải. Kit có nhiều loại rập lớn thường không vừa khuôn này. Trên 60 tấm huấn luyện lấy ngẫu nhiên, 2 tấm không ra được kế hoạch nào. Mẫu 499 có 15 loại rập, bộ thứ 7 chỉ cần 82,9% vải nhưng bước ghép làn không dựng được bản nháp.
 
-[floor.hpp](../engine/floor.hpp) coi mỗi làn là một khối có chiều cao cố định, còn chiều dài thay đổi theo số mảnh. Khối được đặt ở bất kỳ đâu trên tấm, nên các làn khác loại không phải kết thúc cùng một chỗ.
+`floor.hpp` coi mỗi làn là một khối có chiều cao cố định, còn chiều dài thay đổi theo số mảnh. Khối được đặt ở bất kỳ đâu trên tấm, nên các làn khác loại không phải kết thúc cùng một chỗ.
 
 1. **Điểm xuất phát.** Năm kế hoạch chia đoạn tốt nhất được chuyển thành khối, cộng thêm ba lần bắt đầu ngẫu nhiên.
 2. **Tìm mặt bằng.** Mỗi bước đổi thứ tự khối, đổi kiểu làn, tách, gộp hoặc chuyển mảnh giữa hai khối cùng loại. Chương trình dùng đường viền răng cưa thật ở hai đầu khối, nên biết trước chỗ nào ăn khớp.
@@ -126,7 +130,7 @@ Hai đầu làn lởm chởm, nên chỗ hai loại rập gặp nhau thường h
 Bản này chấm một kế hoạch chỉ bằng đường viền hai đầu của từng làn, khoảng 100.000 kế hoạch mỗi giây. Nhờ vậy chương trình thử được nhiều cách ghép trước khi dựng bản nháp đầu tiên.
 
 1. **Chỉnh kế hoạch bằng đường viền.** [tune.hpp](../engine/tune.hpp) lấy tối đa 64 kế hoạch chia đoạn, đổi thứ tự làn, hướng quay, số mảnh và kiểu lồng nhau, rồi bỏ dần nửa kém hơn. Phần này dùng 15% thời gian của mỗi tiến trình.
-2. **Mặt bằng tự do cũng quay được khối 180°.** [floor.hpp](../engine/floor.hpp) chỉ tính lại từ khối đầu tiên bị đổi, và chạy tám phương án song song thay cho tám lần nối tiếp.
+2. **Mặt bằng tự do cũng quay được khối 180°.** `floor.hpp` chỉ tính lại từ khối đầu tiên bị đổi, và chạy tám phương án song song thay cho tám lần nối tiếp.
 3. **Chọn thay đổi trước khi dựng.** Khi cải thiện bản nháp, chương trình chấm tám thay đổi bằng đường viền rồi chỉ dựng thay đổi tốt nhất.
 4. **Lập kế hoạch với hai mức mất ở đầu làn.** Mối nối khớp mất ít vải hơn mối nối lởm chởm. Mỗi tiến trình lập kế hoạch cho cả hai mức, bước 1 quyết định dùng cái nào.
 5. **Dựng nháp nhanh hơn.** Dải chiếu rộng 4 mm thay cho 2 mm, và phép tính khoảng cách nhanh gần gấp đôi. Bước sửa cuối vẫn dùng đường biên gốc và khe 1 mm như cũ.
@@ -169,7 +173,7 @@ Mức tăng ở đây nhỏ hơn nhiều so với bảng trước, vì bảng tr
 
 ### Các cách đã thử trong đợt này nhưng không giúp thêm
 
-- Dựng nháp trên tấm rộng hơn khổ vải rồi nén lại: rộng thêm 8 mm được 4 lượt trên 29, ngang cách cũ. Thêm 16 mm được 1 lượt, thêm 28 mm không được lượt nào.
+- Dựng nháp trên tấm rộng hơn khổ vải rồi nén lại: rộng thêm 8 mm được 4 lượt trên 29, ngang cách cũ. Thêm 16 mm được 1 lượt, thêm 28 mm không được lượt nào. Với cách ép và gỡ mới, kết quả [đã đảo lại](#khổ-cao-hơn-ép-sớm-và-gỡ-từng-nhóm-mảnh).
 - Cho mỗi loại rập một khối chiếm hết khổ vải: riêng các khối đã cần khoảng 6.000 mm chiều dài.
 - Chia tới năm đoạn thay cho bốn: 84 lượt thành công, so với 89.
 - Chấm 30 thay đổi mỗi bước thay cho tám: 56 lượt, so với 61 đến 66.
@@ -296,6 +300,60 @@ Không nhiều nếu chỉ thêm thời gian tính. Mỗi lần nhân đôi lư�
 Phần mất lớn nhất là lúc chồng làn theo khổ 1.500 mm. Kế hoạch tối ưu, chưa tính mối nối, đã dài hơn mức lặp khít lý tưởng 76 đến 205 mm trên các tấm khó. Trộn hai loại rập lớn trong cùng một ô lặp không lấp được phần này: ở 47 trên 48 cặp đã ước lượng, ô trộn kém khít hơn để riêng từng loại.
 
 Danh sách đầy đủ các cách đã thử mà không tăng nằm ở mục 2.7 của [THI-NGHIEM.md](../THI-NGHIEM.md).
+
+## Chia dải độc lập
+
+Kế hoạch chia đoạn đổi loại rập trên cả khổ vải cùng một lúc, nên mỗi lần đổi mất một mối nối dài 1.500 mm. [bands.hpp](../engine/bands.hpp) cắt khổ vải thành hai, ba hoặc bốn dải ngang. Mỗi dải có chuỗi làn riêng chạy từ đầu tới cuối tấm, nên đổi loại rập ở dải nào thì chỉ hở ở dải đó.
+
+Cách này thay cho mặt bằng tự do. Phần cũ còn có một lỗi: nó dựng làn khóa nhịp bằng hàm của làn thường, nên kế hoạch có làn khóa nhịp không khớp với bản nháp.
+
+Trên 200 tấm kiểm chứng: 4.001 → 4.009 bộ, 86,37% → 86,60%, vải thừa 245,377 → 241,173 m². Có 9 tấm tăng, 190 tấm giữ và 1 tấm giảm. [Kết quả từng tấm](../local/research/results/2026-12-25-xep-thang/holdout-200.csv).
+
+## Khổ cao hơn, ép sớm và gỡ từng nhóm mảnh
+
+Đây là bản đang có trong mã. Nó sửa ba chỗ yếu của các bản trước.
+
+1. **Chiều cao các làn hiếm khi cộng lại vừa đúng 1.500 mm.** Trước đây cách chồng nào cao hơn khổ vài mm cũng bị bỏ ngay khi lập kế hoạch, dù khe giữa các làn thường còn co lại được. Nay ba tiến trình lập kế hoạch và xếp nháp trên tấm cao hơn 12, 8 và 16 mm. Bước ép bằng đường biên thật rút chiều cao thừa và chiều dài thừa cùng lúc.
+2. **Chiều dài bản nháp không cho biết bản nào sẽ vừa.** Nay mỗi bản nháp chỉ được sửa 0,25 đến 2 giây rồi ép thử ngay vào tấm thật. Mức chồng lấn còn lại quyết định bản nào đi tiếp. Trước đây bước ép chỉ chạy khi bản nháp đã đủ ngắn, và tám chuỗi ủ nhiệt chiếm phần lớn thời gian.
+3. **Lắc cả tấm thường đưa sơ đồ về đúng chỗ cũ.** Khi sơ đồ chỉ còn chồng nhẹ, [polish.hpp](../engine/polish.hpp) nhấc tối đa chín mảnh quanh một chỗ đang chồng và xếp lại chúng theo cách khác trên lưới 2 mm. Các mảnh trong vòng 120 mm được nhường chỗ. Chỉ giữ thay đổi nào làm giảm chồng lấn.
+
+### Mỗi phần giúp bao nhiêu?
+
+Đo trên 75 tấm huấn luyện khó, mỗi lượt một nhân và 40 giây:
+
+| Cấu hình | Lượt thêm được bộ |
+|---|---:|
+| Chia dải, bản trước | 19/225, 8% |
+| Ép sớm, xếp hạng theo mức chồng lấn còn lại | 33/225, 15% |
+| Thêm gỡ từng nhóm mảnh, phần chừa thêm của khe nhỏ lại | 33/225, 15% |
+| Thêm các cách chồng làn cao hơn khổ 9 mm | 38/150, 25% |
+| Cả bản nháp nằm trên khổ cao hơn 12 mm | 42/150, 28% |
+| Lập kế hoạch ngắn hơn, đua từ 10% thời gian thay cho 35% | 43/150, 29% |
+| Bản chốt sau khi dọn mã, lượt 46 giây | 96/300, 32% |
+
+Ở phép đo này, riêng gỡ từng nhóm mảnh chưa thêm được lượt nào. Nhóm giữ nó vì khi chạy tiếp 24 giây từ cùng các sơ đồ gần xong, nó giải được 91 trên 267 lượt, cách gỡ cũ giải được 68.
+
+### Đo trên 200 tấm kiểm chứng
+
+Mỗi tấm dùng 4 nhân và 116 giây trên Modal. Hai bản đo cùng ngày 25/12, cùng cấu hình máy. Mọi tham số được chọn trên tấm huấn luyện.
+
+| Nhóm | Chia dải | Bản mới | Tăng / giữ / giảm |
+|---|---:|---:|---:|
+| 48 tấm đầu | 985 bộ, 86,78% | 989 bộ, 87,13% | 4 / 44 / 0 |
+| 152 tấm còn lại | 3.024 bộ, 86,54% | 3.039 bộ, 87,00% | 15 / 137 / 0 |
+| **Đủ 200 tấm** | **4.009 bộ, 86,60%** | **4.028 bộ, 87,03%** | **19 / 181 / 0** |
+
+Vải thừa giảm từ 241,173 xuống 233,509 m². Mức tăng 0,43 điểm có sai số chuẩn 0,11. Trung vị 115,4 giây, lâu nhất 115,85 giây. [Kết quả từng tấm](../local/research/results/2026-12-25-xep-thang/holdout-200-kho-cao-hon.csv).
+
+Đo lại lần hai với cùng mã và cùng cấu hình máy được 4.024 bộ, 86,95%, vải thừa 234,967 m²: 15 tấm tăng so với bản chia dải, không tấm nào giảm. Mức của bản này vì vậy là khoảng 87,0%, hai lượt nằm hai bên mốc 87%. Trên máy nhà, 5 trong 6 tấm giải lại đạt đúng số bộ mới.
+
+Trên 100 tấm huấn luyện chưa dùng để chỉnh, bản thử trước khi dọn mã đạt 2.109 bộ, 86,35%, so với 2.101 bộ, 85,88% của bản chia dải. Có 8 tấm tăng và không tấm nào giảm. Bản này chưa được đo trên đủ 1.000 tấm.
+
+### Khe dự phòng
+
+Cả 200 sơ đồ hợp lệ. Khe nhỏ nhất là 1,0005 mm, các bản trước là 1,010 mm. Đề yêu cầu 1 mm và cho sai số 0,000001 mm. Phần chừa thêm này do nhóm tự đặt, khe của đề không đổi. Đo riêng trên tấm huấn luyện, giảm phần chừa gần như không thêm được bộ (123 lượt so với 124 trên 172). Muốn chừa nhiều hơn thì sửa `aim`, `wall` và `miss` trong [relocate.hpp](../engine/relocate.hpp).
+
+Danh sách các cách đã thử mà không tăng nằm ở mục 2.9 của [THI-NGHIEM.md](../THI-NGHIEM.md).
 
 ## Vải còn mất ở đâu?
 

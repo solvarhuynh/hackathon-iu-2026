@@ -29,3 +29,5 @@ __pycache__/
 
 # The registration form under local/ contains personal details.
 /local/01 - *.doc*
+
+.modal-profile
