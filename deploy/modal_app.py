@@ -24,6 +24,7 @@ native = [
     "ties.hpp",
     "tune.hpp",
     "patch.hpp",
+    "place.hpp",
     "floor.hpp",
     "lanes.hpp",
     "separate.hpp",
