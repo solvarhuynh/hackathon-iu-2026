@@ -15,6 +15,7 @@ pip install "numpy>=2,<3" "shapely>=2.1,<3" pytest
 
 mkdir -p .cache data/iu
 g++ -std=c++17 -O3 -ffast-math engine/nest.cpp -o .cache/nest
+g++ -std=c++17 -O3 -ffast-math engine/lane/nest.cpp -o .cache/nest-lane
 ```
 
 Dữ liệu IU không nằm trong Git. Lấy dữ liệu về `data/iu/train/` ở gốc repo theo [hướng dẫn dữ liệu](../../../data/README.md), rồi tạo bản sao có cờ một chiều:
@@ -54,40 +55,44 @@ python scripts/rotation_lab.py run .cache/cpu-90 --count 48 --seconds 90 --worke
 
 ## 3. Chạy trên Modal
 
-Modal tính phí vào tài khoản đang đăng nhập. Lệnh này tải mã bộ giải và các mẫu IU lên Modal.
+Modal tính phí vào tài khoản đang đăng nhập. Lệnh này tải mã bộ giải và các mẫu IU lên Modal. Modal tự điều khiển lượt chạy, nên **tắt máy được ngay sau lệnh `launch`**.
 
 ```bash
 pip install modal
 modal setup
 
-export SEAMNEST_MODAL_CONTAINERS=100
-modal run deploy/modal_rotation.py --out .cache/modal-285 --count 200 --seconds 285
+modal deploy deploy/modal_one_way.py
+python deploy/modal_one_way.py launch mot-chieu-285 285 0
 ```
 
-- `SEAMNEST_MODAL_CONTAINERS`: số mẫu chạy cùng lúc, tối đa 128 và không vượt giới hạn của tài khoản Modal. Mặc định là 16.
-- `--count 1000`: chạy đủ 1.000 mẫu. 200 mẫu đánh giá luôn chạy trước.
-- `--seconds`: tối đa 298.
-- Giữ máy bật và có mạng cho tới khi xong. Nếu bị ngắt, chạy lại đúng lệnh cũ.
-- Chạy lại với `--count` lớn hơn và cùng `--out` thì dùng lại các mẫu đã xong. Nếu đã sửa mã hoặc đổi `--seconds`, chọn `--out` khác.
+Các tham số sau `launch` lần lượt là:
 
-Với 100 mẫu cùng lúc, thời gian đã đo:
+1. Tên lượt chạy. Dùng tên mới nếu đã sửa mã hoặc đổi tham số.
+2. Số giây mỗi mẫu, tối đa 298.
+3. Số mẫu, `0` là đủ 1.000. 200 mẫu đánh giá luôn chạy trước. Số âm, ví dụ `-60`, lấy 60 mẫu ngoài 200 mẫu đánh giá để thử ý tưởng.
+4. Bản cần chạy, có thể bỏ trống: `lanes` là bản có ghép làn, `columns` là bản trước đó. Viết `lanes,columns` để so hai bản.
 
-| Lượt chạy | Thời gian chờ | CPU tối đa |
-|---|---:|---:|
-| 200 mẫu, 90 giây | khoảng 4 phút | 5 giờ |
-| 200 mẫu, 285 giây | khoảng 11 phút | 16 giờ |
-| 1.000 mẫu, 90 giây | khoảng 16 phút | 25 giờ |
+Xem tiến độ và tải kết quả:
 
-Kết quả ghi vào `results.csv` và `placements/` trong thư mục `--out`.
+```bash
+modal volume ls seamnest-option-1 mot-chieu-285
+modal volume get seamnest-option-1 mot-chieu-285 .cache/
+```
+
+Có tệp `FINISHED` là đã chạy xong đủ mẫu. Kết quả nằm trong `lanes/results.csv` và `lanes/placements/`. Mẫu bị lỗi được ghi vào `errors.log`.
+
+Với 100 mẫu cùng lúc, 1.000 mẫu ở mức 285 giây dùng tối đa khoảng 80 giờ CPU và mất khoảng 50 phút.
 
 ## 4. Các tệp chính
 
 | Tệp | Vai trò |
 |---|---|
-| `engine/core.py` | Lịch chạy một chiều: sơ đồ ban đầu, sau đó các lượt tách chồng (chế độ 49) |
+| `engine/core.py` | Lịch chạy một chiều: sơ đồ ban đầu, sau đó luân phiên ghép làn (chế độ 40) và tách chồng (chế độ 49) |
+| `engine/lane/` | Bộ ghép làn của nhóm, khóa ở 0°, dịch thành `.cache/nest-lane` |
+| `engine/lane/laneplan.hpp` | Tạo các làn một chiều và chọn cách chồng làn theo khổ vải |
 | `engine/infill.hpp` | Xếp rập lớn, nhét rập nhỏ, điều khiển tách chồng |
 | `engine/lattice.hpp` | Hai kiểu cột so le |
 | `engine/relocate.hpp` | Đẩy các mảnh ra cho hết chồng |
 | `engine/geometry.py` | Kiểm tra góc 0°, khe, mép vải và số bộ |
-| `deploy/modal_rotation.py` | Chạy hàng loạt trên Modal |
+| `deploy/modal_one_way.py` | Chạy hàng loạt trên Modal |
 | `scripts/rotation_lab.py` | Tạo dữ liệu một chiều, chạy hàng loạt trên CPU |

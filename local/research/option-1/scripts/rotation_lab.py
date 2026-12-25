@@ -115,8 +115,8 @@ def main():
         prepare()
         return 0
     source = ONE_WAY if args.rotation == "one-way" else TRAIN
-    if not (ROOT / ".cache/nest").is_file():
-        parser.error("Hãy biên dịch .cache/nest trước.")
+    if not all((ROOT / ".cache" / n).is_file() for n in ("nest", "nest-lane")):
+        parser.error("Hãy biên dịch .cache/nest và .cache/nest-lane trước.")
     maximum = 300 if args.rotation == "one-way" else 110
     if not 1 <= args.seconds <= maximum or args.workers < 1:
         parser.error(f"Cần 1–{maximum} giây và ít nhất một worker.")

@@ -2,7 +2,7 @@
 
 Ngày 25/12/2026.
 
-**Kết quả:** trên 1.000 mẫu IU, tỷ lệ sử dụng vải trung bình đạt **75,88%**, với 17.648 bộ hoàn chỉnh. Mọi mảnh giữ đúng hướng 0° như trong tệp đầu vào. Bản một chiều đầu tiên của nhóm đạt 71,20%, với 16.583 bộ.
+**Kết quả:** trên 1.000 mẫu IU, tỷ lệ sử dụng vải trung bình đạt **77,12%**, với 17.945 bộ hoàn chỉnh. Mọi mảnh giữ đúng hướng 0° như trong tệp đầu vào. Bản một chiều đầu tiên của nhóm đạt 71,20%, với 16.583 bộ.
 
 ## 1. Bài toán
 
@@ -30,26 +30,42 @@ Các điều kiện còn lại giữ như đề IU: tấm vải 6.000 × 1.500 m
 4. **Đẩy các mảnh ra cho hết chồng.** Bước này chỉ dời mảnh, không xoay. Nếu tách được hết, sơ đồ có thêm một bộ và quy trình lặp lại với mục tiêu mới. Nếu không, bộ giải giữ phương án trước đó.
 5. **Kiểm tra lại.** Chương trình kiểm tra góc 0°, khe 1 mm, mép vải và số mảnh của từng bộ trên tọa độ xuất ra.
 
+### Ghép làn một chiều
+
+![Mẫu 164 trước và sau khi ghép làn](hinh-option-1-ghep-lan.png)
+
+*Mẫu 164 tăng từ 28 lên 31 bộ. Đây là mẫu tăng nhiều nhất của bước này.*
+
+Từ bước 2, bộ giải luân phiên cách trên với ghép làn. Phần này dựa trên bộ ghép làn xoay tự do của nhóm và được khóa ở 0°:
+
+- **Làn** là một nhóm hàng cùng loại mảnh, chạy dọc theo chiều dài vải. Mọi mảnh cùng một chiều. Hàng sau dịch ngang một khoảng cố định để lồng vào hàng trước.
+- Chương trình chọn các làn có tổng chiều cao vừa khổ 1.500 mm, lấp mảnh còn thiếu vào khe, rồi đẩy các mảnh ra cho hết chồng.
+- Bước quay làn 180°, nghiêng mảnh nhỏ và xoay khi gỡ chồng đều bị tắt.
+- Có 6 kiểu lập kế hoạch làn. Mỗi lượt dùng một kiểu, vì mỗi kiểu hợp với một nhóm mẫu.
+
 ## 3. Kết quả
 
-Mỗi mẫu được giải từ đầu trên Modal với 1 nhân CPU. Hai bản sau có thêm bước tách chồng.
+Mỗi mẫu được giải từ đầu trên Modal với 1 nhân CPU. Từ bản thứ hai có thêm bước tách chồng.
 
 | Phiên bản | Thời gian tối đa | 200 mẫu đánh giá | 1.000 mẫu | Số bộ trên 1.000 mẫu |
 |---|---:|---:|---:|---:|
 | Bản đầu tiên | 298 giây* | 71,49% | 71,20% | 16.583 |
 | Thêm tách chồng | 90 giây | 75,51% | 75,45% | 17.544 |
-| **Thêm hai kiểu cột luân phiên** | **285 giây** | **75,98%** | **75,88%** | **17.648** |
+| Thêm hai kiểu cột luân phiên | 285 giây | 75,98% | 75,88% | 17.648 |
+| **Thêm ghép làn** | **285 giây** | **77,00%** | **77,12%** | **17.945** |
 
 *\* Bản đầu tiên hết cách thử sau 2–15 giây nên không dùng hết thời gian.*
 
 So với bản đầu tiên, trên 1.000 mẫu:
 
-- Thêm 1.065 bộ và bớt 421 m² vải thừa, từ 2.592 m² xuống 2.171 m².
-- 830 mẫu tăng, 170 mẫu giữ nguyên, không mẫu nào giảm.
+- Thêm 1.362 bộ và bớt 533 m² vải thừa, từ 2.592 m² xuống 2.059 m².
+- 908 mẫu tăng, 92 mẫu giữ nguyên, không mẫu nào giảm.
 - Cả 1.000 sơ đồ đều qua chương trình kiểm tra độc lập. Khe nhỏ nhất là 1,01 mm.
-- Mẫu chạy lâu nhất mất 288,8 giây.
+- Mẫu chạy lâu nhất mất 286,5 giây.
 
-Trong 1.000 mẫu, 200 mẫu đã được dùng để so sánh các phiên bản. Trên 800 mẫu còn lại, bản cuối đạt 75,85%.
+Riêng bước ghép làn, so với bản hai kiểu cột trong cùng 285 giây: thêm 297 bộ, 285 mẫu tăng, 712 mẫu giữ nguyên, 3 mẫu giảm một bộ.
+
+Trong 1.000 mẫu, 200 mẫu đã được dùng để so sánh các phiên bản. Lịch ghép làn được chọn trên 60 mẫu khác. Trên 740 mẫu chưa dùng cho việc nào, bản cuối đạt 77,14%, bản trước đạt 75,86%.
 
 ### Bộ rập càng lớn càng khó tăng
 
@@ -57,17 +73,17 @@ Chỉ bộ hoàn chỉnh mới được tính. Nếu một bộ chiếm 5% tấm
 
 | Một bộ chiếm | Số mẫu | Bản đầu tiên | Bản cuối |
 |---|---:|---:|---:|
-| Dưới 3% tấm vải | 164 | 74,19% | 78,69% |
-| Từ 3% đến dưới 5% | 394 | 72,25% | 76,79% |
-| Từ 5% trở lên | 442 | 69,15% | 74,01% |
+| Dưới 3% tấm vải | 164 | 74,19% | 80,11% |
+| Từ 3% đến dưới 5% | 394 | 72,25% | 78,14% |
+| Từ 5% trở lên | 442 | 69,15% | 75,11% |
 
-Kết quả từng mẫu trải từ 60,0% đến 87,6%.
+Kết quả từng mẫu trải từ 63,2% đến 87,6%.
 
 ## 4. So với nghiên cứu trong ngành
 
 Nguyễn Thị Thơm và cộng sự (Đại học Công nghiệp Hà Nội, 10/2020) giác sơ đồ áo sơ mi nam bằng phần mềm Lectra trên khổ vải 1.450 mm. Vải trơn đạt 85,15%, vải một chiều đạt 84,33% ([bài gốc](https://khcn.haui.edu.vn/media/30/uffile-upload-no-title30801.pdf)).
 
-Hai con số này không so trực tiếp được với 75,88% của nhóm, vì điều kiện đo khác nhau:
+Hai con số này không so trực tiếp được với 77,12% của nhóm, vì điều kiện đo khác nhau:
 
 | | Nghiên cứu HaUI | Option 1 |
 |---|---|---|
@@ -83,7 +99,7 @@ Với tấm vải dài cố định, chỉ thiếu chỗ cho một mảnh là m�
 | So sánh | Chênh lệch |
 |---|---:|
 | HaUI: vải trơn, được quay ngược đầu, so với vải một chiều | 0,82 điểm % |
-| Nhóm: xoay tự do (83,50%) so với một chiều (75,88%), cùng 1.000 mẫu | 7,62 điểm % |
+| Nhóm: xoay tự do (83,50%) so với một chiều (77,12%), cùng 1.000 mẫu | 6,38 điểm % |
 
 Mức chênh của nhóm lớn hơn vì xoay tự do cho phép cả 90° và góc lẻ, không chỉ quay ngược đầu. Bản xoay tự do cũng được cải tiến lâu hơn, và hai bản chạy với thời gian và máy khác nhau. Con số 0,82 điểm của HaUI chỉ dựa trên một cặp sơ đồ áo sơ mi, nên chưa phải quy luật chung.
 
@@ -91,10 +107,11 @@ Mức chênh của nhóm lớn hơn vì xoay tự do cho phép cả 90° và gó
 
 | Cách thử | Kết quả |
 |---|---|
-| Tăng thời gian từ 90 lên 285 giây, cùng mã | Thêm 12 bộ trên 200 mẫu |
+| Tăng thời gian từ 90 lên 285 giây, bản hai kiểu cột | Thêm 12 bộ trên 200 mẫu |
 | Chỉ dùng kiểu lồng dọc | Kém 1 bộ trên 200 mẫu, nên cho chạy luân phiên |
 | Xếp từ hai đầu tấm vào giữa | Không thêm bộ nào trên 18 mẫu khó |
 | Trộn hai loại rập lớn | Thêm 1 bộ trên 18 mẫu khó, chưa đưa vào bản cuối |
+| Bỏ bớt các lượt xếp nhanh để dành thời gian cho ghép làn | Kém 3 đến 4 bộ trên 60 mẫu, nên giữ lại |
 | Quét vị trí đặt bằng GPU | Cùng số bộ, chậm hơn CPU trên 4 mẫu |
 
 ## 6. Hạn chế
@@ -108,4 +125,4 @@ Mức chênh của nhóm lớn hơn vì xoay tự do cho phép cả 90° và gó
 ## 7. Mã nguồn và chạy lại
 
 - [Mã nguồn và hướng dẫn chạy trên CPU, Modal](../local/research/option-1/README.md)
-- [Kết quả từng mẫu của ba phiên bản](../local/research/results/2026-12-25-option-1/)
+- [Kết quả từng mẫu của bốn phiên bản](../local/research/results/2026-12-25-option-1/)

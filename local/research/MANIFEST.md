@@ -30,7 +30,7 @@ Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để 
 |---|---|---:|---|---|---|
 | `port/` | Bản ghép làn sạch (engine, tests, scripts, deploy, docs) để chép vào mã chính | 0,2 MB | có | **Giữ** | — |
 | `option-1/` | Bộ giải một chiều (0°), chạy độc lập trên CPU hoặc Modal | 0,3 MB | có | **Giữ** | — |
-| `results/2026-12-25-option-1/*.csv` | Ba phiên bản một chiều trên 1.000 tấm (71,20%, 75,45%, 75,88%) | 0,2 MB | có | **Giữ** | `option-1/deploy/modal_rotation.py` |
+| `results/2026-12-25-option-1/*.csv` | Bốn phiên bản một chiều trên 1.000 tấm (71,20%, 75,45%, 75,88%, 77,12%) | 0,2 MB | có | **Giữ** | `option-1/deploy/modal_one_way.py` |
 | `results/lanes-48.jsonl`, `lanes-152.jsonl`, `lanes-200.csv` | Ghép làn trên 200 tấm holdout, máy nhà (84,68%) | < 0,1 MB | có | **Giữ** | `exp/exp_run.py` qua `contest48.sh` hoặc `contestport.sh` |
 | `results/base-152.jsonl` | Đối chứng lịch cũ cùng máy, 152 tấm | < 0,1 MB | có | **Giữ** | `exp/exp_run.py` qua `contest48.sh` hoặc `contestport.sh` |
 | `results/modal-1k/results.jsonl` | 1.000 tấm trên Modal, mỗi tấm một dòng (84,86%) | 0,2 MB | có | **Giữ** | `exp/modal_1k.py` |

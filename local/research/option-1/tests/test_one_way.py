@@ -55,7 +55,8 @@ def test_invalid_rotation_mode_rejected():
         Problem({"L": 100, "W": 100, "pieces": [PIECE], "rotation_mode": "one-way"})
 
 
-def test_one_way_repair_separates_without_turning():
+@pytest.mark.parametrize("mode, step", [(core.REPAIR, 2.5), (core.LANE, 2.0)])
+def test_one_way_repair_separates_without_turning(mode, step):
     tri = [[0, 0], [260, 20], [40, 300]]
     leaf = [[0, 0], [90, 10], [70, 80], [10, 60]]
     p = Problem(
@@ -69,5 +70,5 @@ def test_one_way_repair_separates_without_turning():
             "rotation_mode": "one_way",
         }
     )
-    plan, _ = core.trial(p, core.REPAIR, target=20, step=2.5, rounds=1, seconds=10)
+    plan, _ = core.trial(p, mode, target=20, step=step, rounds=1, seconds=10)
     assert check(p, plan)["n"] == 20
