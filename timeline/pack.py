@@ -1,6 +1,6 @@
 """Gói sơ đồ xếp thật của set_000573 thành src/sheets.json.
   python timeline/pack.py <thư mục chứa 0.json, 1.json, ...>
-Tên tệp là số thứ tự mục trong STEPS, riêng nhánh một chiều là branch.json. Sơ đồ đã gói từ trước được giữ lại.
+Tên tệp là số thứ tự mục trong STEPS. Sơ đồ đã gói từ trước được giữ lại.
 Mỗi mảnh lưu thành loại, x, y, góc, số bộ."""
 import json, math, sys
 from collections import Counter
@@ -12,7 +12,7 @@ def area(v): return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(v, v[1:] +
 rank = sorted(range(len(ps)), key=lambda i: -area(ps[i]["vertices"]) * ps[i]["quantity"]); place = {t: k for k, t in enumerate(rank)}
 kit = sum(area(p["vertices"]) * p["quantity"] for p in ps); out = root / "timeline/src/sheets.json"
 sims = json.loads(out.read_text())["sims"] if out.exists() else {}
-for f in sorted((f for f in Path(sys.argv[1]).glob("*.json") if f.stem.isdigit() or f.stem == "branch"), key=lambda f: int(f.stem) if f.stem.isdigit() else 999):
+for f in sorted((f for f in Path(sys.argv[1]).glob("*.json") if f.stem.isdigit()), key=lambda f: int(f.stem)):
     rows, worst, seen = [], 0, Counter()
     for q in json.loads(f.read_text())["placements"]:
         t = index[q["piece_id"]]; a, b = ps[t]["vertices"], q["vertices"]; n = len(a); seen[q["set_id"], t] += 1

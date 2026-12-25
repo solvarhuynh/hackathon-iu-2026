@@ -33,7 +33,7 @@ story.append(hero);
 
 const seen = new Set<string>();
 STEPS.forEach((step, i) => {
-  const box = el("section", step.branch ? "step branch" : "step");
+  const box = el("section", "step");
   box.id = `b${i}`;
   box.dataset.step = String(i);
   const day = step.date.slice(0, 5);
@@ -42,14 +42,12 @@ STEPS.forEach((step, i) => {
   const time = el("time", "", step.date);
   time.dateTime = step.date.split("/").reverse().join("-");
   when.append(time, ` do ${step.by} làm`);
-  if (step.branch) when.append(el("span", "flag", "Nhánh riêng"));
-  else if (i === LATEST) when.append(el("span", "flag", "Mới nhất"));
+  if (i === LATEST) when.append(el("span", "flag", "Mới nhất"));
 
   const base = step.base ?? STEPS[i - 1];
   const gain = el("p", "gain");
   if (base) {
     gain.append(el("strong", "", `Tăng ${num(step.util - base.util)} điểm`), `, thêm ${num(step.kits - base.kits, 0)} bộ`);
-    if (step.branch) gain.append(" so với bản một chiều đầu tiên");
   } else gain.append("Mốc xuất phát");
 
   const facts = el("dl", "facts");

@@ -19,7 +19,6 @@ export type Step = {
   seconds?: number;
   note?: string;
   source: Source;
-  branch?: true;
   /** Từ khi có hai hướng chạy cùng lúc. `ground`: số bộ hướng 1 giữ trên tấm mẫu.
    *  `one`, `two`: số bộ mỗi hướng tìm ra trên 200 tấm, đếm từ nhật ký `log`. */
   race?: { ground: number; one?: number; two?: number; log: string; ver?: string };
@@ -244,25 +243,12 @@ export const STEPS: Step[] = [
     source: { csv: R + "2026-12-25-xep-thang/holdout-200-kho-cao-hon.csv", n: "n_moi", area: "kit_area_mm2" },
     race: { ground: 35, one: 3819, two: 209, log: R + "2026-12-25-xep-thang/full-final.jsonl", ver: "final" },
   },
-  {
-    name: "Vải một chiều",
-    date: "25/12/2026",
-    by: "Hoàng",
-    text: "Vải nhung hay vải in hình không được xoay mảnh. Bản này giữ mọi mảnh ở 0°, xếp cột so le rồi tách chồng.",
-    kits: 3530, util: 75.98, waste: 432.35, seconds: 285,
-    base: { kits: 3323, util: 71.49, source: { ref: "origin/option-1-mot-chieu", csv: R + "2026-12-25-option-1/1-ban-dau.csv", n: "n" } },
-    note: "Chế độ riêng, luật xếp khác, nên không so với bản chính.",
-    source: { ref: "origin/option-1-mot-chieu", csv: R + "2026-12-25-option-1/3-luan-phien-285s.csv", n: "n" },
-    branch: true,
-  },
 ];
 
-/** Bản chính mới nhất, không tính nhánh riêng. */
-export const LATEST = STEPS.findLastIndex((s) => !s.branch);
-const ONE_WAY = STEPS.findIndex((s) => s.branch);
+export const LATEST = STEPS.length - 1;
 
 export type Kind = "block" | "pill" | "data" | "gate";
-/** Từ mục `at`, khối mang nhãn `label`. `label` rỗng nghĩa là khối biến mất. */
+/** Từ mục `at`, khối mang nhãn `label`. */
 export type State = { at: number; label: string; hint: string };
 export type Node = { id: string; kind: Kind; x: number; z: number; outer?: true; states: State[] };
 
@@ -273,10 +259,8 @@ const outer = (id: string, x: number, z: number, label: string, hint: string, ki
   id, kind, x, z: z * ROW, outer: true, states: [{ at: 0, label, hint }],
 });
 const s = (at: number, label: string, hint: string): State => ({ at, label, hint });
-const gone = (at: number): State => ({ at, label: "", hint: "" });
 
 export const COL = 3;
-const LANE = ONE_WAY; // Nhánh một chiều không dùng các khối này.
 
 export const NODES: Node[] = [
   outer("start", 0, -3.1, "Bắt đầu", "Nhận một bộ rập và một tấm vải 6 × 1,5 m.", "pill"),
@@ -284,14 +268,12 @@ export const NODES: Node[] = [
 
   node("init", 0, 0, [
     s(1, "Chọn cách khởi tạo", "Đoán nên bắt đầu bằng cách xếp nào."),
-    gone(ONE_WAY),
   ]),
   node("place", 0, 1.6, [
     s(0, "Xếp hộp chữ nhật", "Mỗi mảnh chiếm trọn hình chữ nhật bao quanh nó."),
     s(1, "Xếp theo biên dạng thật", "Đặt mảnh theo đường viền thật."),
     s(2, "Xếp, giữ mép đều", "Chọn chỗ đặt để mép phải luôn đều."),
     s(3, "Xếp theo dải biên cong", "Mảnh cùng loại nằm thành dải, cong theo nhau."),
-    s(ONE_WAY, "Xếp nhanh, giữ 0°", "Có ngay một sơ đồ hợp lệ, không xoay mảnh nào."),
   ]),
   node("valid", 0, 3.95, [s(0, "Sơ đồ hợp lệ?", "Đủ bộ, không chồng nhau, khe ít nhất 1 mm.")], "gate"),
   node("keep", 0, 5.85, [s(0, "Giữ sơ đồ tốt nhất", "Có thêm trọn một bộ thì thay bản cũ.")]),
@@ -301,79 +283,64 @@ export const NODES: Node[] = [
     s(1, "Đổi cách xếp", "Chọn cách khác cho lượt sau."),
     s(15, "Lịch thích nghi", "Chọn lượt sau theo độ chật của tấm."),
     s(16, "Lịch thích nghi, thêm hai cỡ lưới", "Còn giờ thì thử thêm lưới 2,10 và 3,05 mm."),
-    s(ONE_WAY, "Nhắm n + 1 bộ", "Đặt mục tiêu nhiều hơn một bộ."),
   ]),
   node("alns", -2 * COL, -0.6, [
     s(14, "Tháo và xếp lại nhóm", "Tháo vài nhóm rập, xếp lại theo thứ tự khác."),
-    gone(ONE_WAY),
   ]),
   node("beam", -2 * COL, 1.0, [
     s(5, "Giữ sáu phương án", "Đi tiếp từ sáu cách xếp dở dang tốt nhất."),
     s(8, "Giữ nhiều phương án, thêm lượt", "Thêm một lượt giữ bốn phương án trên lưới khác."),
-    gone(ONE_WAY),
   ]),
   node("draft", -2 * COL, 2.6, [
     s(4, "Dựng nháp dư một bộ", "Tấm nháp dài hơn tấm thật 5%."),
     s(6, "Dựng nháp dài hơn 15%", "Nới giới hạn nháp từ 5% lên 15%."),
-    s(ONE_WAY, "Cột so le, hai kiểu", "Lệch ngang hoặc lồng dọc, chạy luân phiên."),
   ]),
   node("cols", -2 * COL, 4.2, [
     s(11, "Xếp lệch cột", "Đẩy cột bên cạnh lên xuống cho khít."),
-    gone(ONE_WAY),
   ]),
   node("mixed", -2 * COL, 5.8, [
     s(12, "Xen kẽ hai loại mảnh", "Cột của hai loại đứng xen nhau."),
     s(13, "Xen kẽ, tự tìm thứ tự", "Máy tự tìm thứ tự, hướng xoay và độ lệch."),
-    gone(ONE_WAY),
   ]),
   node("rank", -COL, -0.6, [
     s(9, "Chọn nháp đáng nén", "Học máy đoán bản nào dễ nén nhất."),
-    s(ONE_WAY, "Nhét rập nhỏ vào khe", "Mảnh chưa đủ chỗ được đặt tạm, chồng nhẹ."),
   ]),
   node("press", -COL, 1.0, [
     s(4, "Nén và xoay", "Ép nháp về đúng 6 m, mọi mảnh cùng dịch và xoay."),
     s(7, "Nén hai chiều", "Ép theo cả chiều dài lẫn khổ vải."),
-    s(ONE_WAY, "Tách chồng, không xoay", "Đẩy các mảnh ra, chỉ dời chứ không xoay."),
   ]),
   node("move", -COL, 2.6, [
     s(10, "Dời mảnh bị kẹt", "Nhấc mảnh chắn đường sang chỗ trống khác."),
-    gone(ONE_WAY),
   ]),
 
-  node("fork", COL, 7.8, [s(17, "Chạy song song", "Hướng 1 vẫn chạy, mở thêm vài tiến trình cho hướng 2."), gone(LANE)]),
+  node("fork", COL, 7.8, [s(17, "Chạy song song", "Hướng 1 vẫn chạy, mở thêm vài tiến trình cho hướng 2.")]),
   node("lanes", 2 * COL, 7.8, [
     s(17, "Lồng mảnh thành làn", "Hai mảnh quay ngược đầu cài vào nhau, lặp thành làn."),
     s(18, "Lồng làn, thử 360 góc", "Mỗi loại mảnh thử 360 góc, cách nhau 0,5°."),
     s(21, "Lồng làn, đủ hai kiểu mép", "Làn có số hàng chẵn được thử cả hai kiểu mép."),
-    gone(LANE),
   ]),
-  node("tie", 2 * COL, 5.7, [s(19, "Khóa nhịp hai hàng", "Giãn nhẹ một hàng để chỗ lồi rơi vào chỗ lõm."), gone(LANE)]),
+  node("tie", 2 * COL, 5.7, [s(19, "Khóa nhịp hai hàng", "Giãn nhẹ một hàng để chỗ lồi rơi vào chỗ lõm.")]),
   node("stack", 2 * COL, 3.6, [
     s(17, "Chồng làn theo khổ", "Chọn các làn cộng lại vừa 1,5 m."),
     s(18, "Chồng làn, chia đoạn", "Tấm chia thành một đến bốn đoạn."),
-    gone(LANE),
   ]),
   node("floor", 2 * COL, 1.5, [
     s(19, "Mặt bằng tự do", "Làn được đặt ở bất kỳ đâu trên tấm."),
     s(23, "Chia dải độc lập", "Hai đến bốn dải, mỗi dải có chuỗi làn riêng."),
-    gone(LANE),
   ]),
-  node("tune", 2 * COL, -0.6, [s(20, "Khớp đầu làn", "Tìm chỗ hai đầu làn ăn khớp trước khi dựng."), gone(LANE)]),
+  node("tune", 2 * COL, -0.6, [s(20, "Khớp đầu làn", "Tìm chỗ hai đầu làn ăn khớp trước khi dựng.")]),
   node("build", COL, -0.6, [
     s(17, "Dựng nháp từ làn", "Đặt cả làn như một khối, lấp mảnh còn thiếu."),
     s(24, "Nháp trên khổ cao hơn", "Tấm nháp cao hơn 8 đến 16 mm, làn không cần vừa khít."),
-    gone(LANE),
   ]),
   node("patch", COL, 1.0, [
     s(22, "Sửa cục bộ", "Lấy vài mảnh ra, xếp lại cho khít hơn. Mười bản nháp chạy đua."),
     s(24, "Sửa ngắn, ép thử ngay", "Bản nào còn chồng ít nhất sau khi ép thì đi tiếp."),
-    gone(LANE),
   ]),
   node("fix", COL, 2.6, [
     s(17, "Sửa về đúng khổ", "Gỡ chỗ chồng và ép về đúng 6 m."),
     s(19, "Gỡ chồng bằng Newton", "Tính sâu hơn ở đúng chỗ đang chồng nhau."),
     s(24, "Gỡ từng nhóm mảnh", "Nhấc tối đa chín mảnh đang kẹt, xếp lại cách khác."),
-    gone(LANE),
   ]),
 
   outer("file", -COL, 10.6, "Tệp kết quả", "Ghi JSON để nộp, chạy không cần mạng.", "data"),
@@ -387,7 +354,6 @@ export const NODES: Node[] = [
 
 /** Trạng thái của khối tại mục `step`, hoặc null nếu khối chưa có. */
 export function stateAt(n: Node, step: number): State | null {
-  const found = n.states.findLast((x) => x.at <= step);
-  return found?.label ? found : null;
+  return n.states.findLast((x) => x.at <= step) ?? null;
 }
-export const isNew = (n: Node, step: number) => step > 0 && !n.outer && n.states.some((x) => x.at === step && x.label);
+export const isNew = (n: Node, step: number) => step > 0 && !n.outer && n.states.some((x) => x.at === step);

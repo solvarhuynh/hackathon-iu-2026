@@ -7,13 +7,12 @@ type Sim = { kits: number; util: number; pieces: Piece[] };
 const DATA = raw as unknown as { name: string; shapes: [number, number][][]; sims: Record<string, Sim> };
 export const SHEET_NAME = DATA.name;
 
-const KEYS = Object.keys(DATA.sims).filter((k) => k !== "branch").map(Number).sort((a, b) => a - b);
+const KEYS = Object.keys(DATA.sims).map(Number).sort((a, b) => a - b);
 /**
  * Sơ đồ của mục, sơ đồ đang giữ lúc vào mục, và mục đã sinh ra sơ đồ đó.
  * Mục không thêm bộ nào trên tấm mẫu thì vào và ra cùng một sơ đồ.
  */
 export function simOf(step: number): { sim: Sim; before: Sim | null; from: number } {
-  if (STEPS[step].branch) return { sim: DATA.sims.branch, before: null, from: step };
   const at = KEYS.findLastIndex((k) => k <= step);
   const sim = DATA.sims[KEYS[at]];
   return { sim, before: KEYS[at] < step ? sim : at ? DATA.sims[KEYS[at - 1]] : null, from: KEYS[at] };
@@ -21,7 +20,7 @@ export function simOf(step: number): { sim: Sim; before: Sim | null; from: numbe
 
 /** Sơ đồ hướng 1 đang giữ khi hướng 2 vào cuộc, hoặc null nếu mục chỉ có một hướng. */
 export function groundOf(step: number) {
-  const race = STEPS[step].branch ? undefined : STEPS.slice(0, step + 1).findLast((s) => s.race)?.race;
+  const race = STEPS.slice(0, step + 1).findLast((s) => s.race)?.race;
   return race ? Object.values(DATA.sims).find((s) => s.kits === race.ground)! : null;
 }
 

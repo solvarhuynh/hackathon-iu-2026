@@ -49,7 +49,7 @@ STEPS.forEach((step, i) => {
     same(`${name}, số bộ của mốc so`, step.base.kits, base.kits, 0);
     same(`${name}, % của mốc so`, step.base.util, base.util, 0.00501);
   }
-  if (i && !NODES.some((n) => n.states.some((x) => x.at === i && x.label)))
+  if (i && !NODES.some((n) => n.states.some((x) => x.at === i)))
     problems.push(`${name}: chưa có khối nào thay đổi trong sơ đồ`);
 });
 for (const n of NODES)
@@ -84,7 +84,7 @@ STEPS.forEach((step, i) => {
 // Trên tấm mẫu, sơ đồ mô phỏng của mỗi mục phải có đúng số bộ mà CSV của mục đó ghi.
 const { name: sample, sims } = JSON.parse(readFileSync(new URL("src/sheets.json", import.meta.url), "utf8"));
 STEPS.forEach((step, i) => {
-  const key = step.branch ? "branch" : Math.max(...Object.keys(sims).map(Number).filter((k) => k <= i));
+  const key = Math.max(...Object.keys(sims).map(Number).filter((k) => k <= i));
   const row = rows(step.source).find((r) => r.file === `set_000${sample}`);
   same(`${step.name}, số bộ trên tấm mẫu (sơ đồ ${key})`, sims[key].kits, Number(row[step.source.n]), 0);
 });
