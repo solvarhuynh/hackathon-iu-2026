@@ -52,7 +52,7 @@ Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để 
 | `results/2026-12-25-xep-thang/holdout-200-kho-cao-hon.csv`, `full-final.jsonl`, `full-final2.jsonl` | Bản xếp nháp trên khổ cao hơn (87,03%) đặt cạnh bản chia dải (86,60%), 200 tấm kiểm chứng, và lượt đo lại lần hai | < 0,2 MB | có | **Giữ** | `exp/wide/mfull.py` |
 | `results/2026-12-25-xep-thang/holdout-200.csv`, `full-bands.jsonl` | Bản chia dải độc lập (86,60%) đặt cạnh bản sửa cục bộ (86,37%) | < 0,1 MB | có | **Giữ** | như trên |
 | `results/2026-12-25-xep-thang/full-openB.jsonl`, `full-tall.jsonl` | Cả bộ giải trên 100 tấm huấn luyện chưa dùng để chỉnh | < 0,1 MB | có | **Giữ** | như trên, danh sách `openB.txt` |
-| `results/2026-12-25-xep-thang/`, các tệp còn lại | Các lượt sàng của đợt sửa cục bộ và đợt lên 87%, gồm cả những cách không tăng (THI-NGHIEM mục 2.7 và 2.9) | 30 MB | có 5 MB, 25 MB nhật ký chi tiết chưa commit | **Giữ** | `exp/wide/mbench.py` |
+| `results/2026-12-25-xep-thang/`, các tệp còn lại | Các lượt sàng của đợt sửa cục bộ và đợt lên 87%, gồm cả những cách không tăng (THI-NGHIEM mục 2.7 và 2.9) | 30 MB | có | **Giữ** | `exp/wide/mbench.py` |
 | `results/2026-12-25-xep-thang/lenh-modal.md` | 77 lệnh Modal của đợt lên 87%, kèm kết quả đếm lại từ nhật ký | < 0,1 MB | có | **Giữ** | — |
 | `exp/wide/mstate.py`, `few.txt`, `hard.txt`, `scan.txt` | Đo bước ép và bước gỡ trên các sơ đồ gần xong đã lưu sẵn, và danh sách tấm huấn luyện khó | < 0,1 MB | có | Sau thi | — |
 | `exp/wide/latmix.cpp`, `lm.py` | Ước lượng độ khít khi trộn hai loại rập trong một ô lặp. Chạy trên máy nhà, không tốn Modal | < 0,1 MB | có | Sau thi | — |
