@@ -1,0 +1,1142 @@
+diff --git a/engine/floor.hpp b/engine/floor.hpp
+index 253b352..fde28dd 100644
+--- a/engine/floor.hpp
++++ b/engine/floor.hpp
+@@ -6,6 +6,7 @@
+ struct FloorBlock {
+   int kind, cnt;
+   bool second = false; // take the second best position
++  bool turn = false;   // the whole run turned by 180 degrees
+ };
+ struct FloorSpot {
+   double y, x;
+@@ -20,7 +21,7 @@ struct Floor {
+   double width;
+   static constexpr double step = 12;
+   int rows;
+-  map<pair<int, int>, FloorEdge> cache;
++  map<tuple<int, int, bool>, FloorEdge> cache;
+   vector<vector<Pose>> chain;
+   Floor(const Solver &solver, const vector<LaneKind> &kinds)
+       : s(solver), all(kinds), width(floor(W + 1e-6)), rows(int(ceil(width / step))), chain(kinds.size()) {}
+@@ -54,10 +55,20 @@ struct Floor {
+       p = q;
+     }
+   }
+-  const FloorEdge &edge(int kind, int cnt) {
+-    auto it = cache.find({kind, cnt});
++  const FloorEdge &edge(int kind, int cnt, bool turned) {
++    auto it = cache.find({kind, cnt, turned});
+     if (it != cache.end())
+       return it->second;
++    if (turned) {
++      const FloorEdge &a = edge(kind, cnt, false);
++      const int n = a.l.size();
++      FloorEdge e;
++      e.l.assign(n, 1e9f), e.r.assign(n, -1e9f);
++      for (int j = 0; j < n; ++j)
++        if (a.r[j] > -1e8f)
++          e.l[n - 1 - j] = -a.r[j], e.r[n - 1 - j] = -a.l[j];
++      return cache.emplace(make_tuple(kind, cnt, true), std::move(e)).first->second;
++    }
+     const auto &v = all[kind];
+     auto &seq = chain[kind];
+     if (int(seq.size()) < cnt)
+@@ -71,61 +82,89 @@ struct Floor {
+     for (int k = 0; k < have; ++k)
+       if (seq[k].x < reach || seq[k].x > last - reach)
+         stamp(seq[k], e);
+-    return cache.emplace(make_pair(kind, cnt), std::move(e)).first->second;
++    return cache.emplace(make_tuple(kind, cnt, false), std::move(e)).first->second;
+   }
+-  vector<float> front;
+-  vector<double> cuts;
+-  double place(const vector<FloorBlock> &plan, vector<FloorSpot> *spots) {
+-    front.assign(rows, 0.f);
+-    cuts.assign({0., width});
+-    for (auto &b : plan) {
+-      const double h = all[b.kind].h;
+-      const FloorEdge &e = edge(b.kind, b.cnt);
+-      const int n = e.l.size();
+-      double rank = inf, rank2 = inf;
+-      FloorSpot at{}, at2{};
+-      auto test = [&](double y) {
+-        if (y < -1e-9 || y + h > width + 1e-9)
+-          return;
+-        const int from = clamp(int(lround(y / step)), 0, max(0, rows - n));
+-        const int m = min(n, rows - from);
+-        const float *f = front.data() + from, *l = e.l.data();
+-        float x = -1e9f, sum = 0, own = 0;
+-        for (int j = 0; j < m; ++j) {
+-          const float left = l[j] < 1e8f ? l[j] : 0.f;
+-          x = max(x, f[j] - left);
+-          sum += f[j], own += left;
+-        }
+-        // Cloth lost behind the block counts twice.
+-        double cost = 2 * (x + own / m) - sum / m;
+-        if (cost < rank - 1e-6)
+-          rank2 = rank, at2 = at, rank = cost, at = {y, x};
+-        else if (cost < rank2 && abs(y - at.y) > 1)
+-          rank2 = cost, at2 = {y, x};
+-      };
+-      for (double c : cuts)
+-        test(c), test(c - h);
+-      if (rank >= inf)
++  // Front after each block. A move only changes the plan from its first touched block on.
++  struct State {
++    vector<float> front;
++    vector<double> cuts;
++  };
++  vector<State> kept, made;
++  void put(const FloorBlock &b, const State &before, State &after, FloorSpot &spot, bool &fits) {
++    after = before;
++    auto &front = after.front;
++    auto &cuts = after.cuts;
++    const double h = all[b.kind].h;
++    const FloorEdge &e = edge(b.kind, b.cnt, b.turn);
++    const int n = e.l.size();
++    double rank = inf, rank2 = inf;
++    FloorSpot at{}, at2{};
++    auto test = [&](double y) {
++      if (y < -1e-9 || y + h > width + 1e-9)
++        return;
++      const int from = clamp(int(lround(y / step)), 0, max(0, rows - n));
++      const int m = min(n, rows - from);
++      const float *f = front.data() + from, *l = e.l.data();
++      float x = -1e9f, sum = 0, own = 0;
++      for (int j = 0; j < m; ++j) {
++        const float left = l[j] < 1e8f ? l[j] : 0.f;
++        x = max(x, f[j] - left);
++        sum += f[j], own += left;
++      }
++      // Cloth lost behind the block counts twice.
++      double cost = 2 * (x + own / m) - sum / m;
++      if (cost < rank - 1e-6)
++        rank2 = rank, at2 = at, rank = cost, at = {y, x};
++      else if (cost < rank2 && abs(y - at.y) > 1)
++        rank2 = cost, at2 = {y, x};
++    };
++    for (double c : cuts)
++      test(c), test(c - h);
++    fits = rank < inf;
++    if (!fits)
++      return;
++    if (b.second && rank2 < inf)
++      at = at2;
++    spot = at;
++    const int from = clamp(int(lround(at.y / step)), 0, max(0, rows - n));
++    for (int j = 0; j < min(n, rows - from); ++j)
++      if (e.r[j] > -1e8f)
++        front[from + j] = max(front[from + j], float(at.x) + e.r[j]);
++    cuts.erase(remove_if(cuts.begin(), cuts.end(), [&](double c) { return c > at.y - 1 && c < at.y + h + 1 && c > 1 && c < width - 1; }), cuts.end());
++    if (at.y > 1)
++      cuts.push_back(at.y);
++    if (at.y + h < width - 1)
++      cuts.push_back(at.y + h);
++  }
++  // Rate a plan that equals the committed one before block `first`.
++  double place(const vector<FloorBlock> &plan, vector<FloorSpot> *spots, int first = 0) {
++    const int n = plan.size();
++    if (int(made.size()) < n + 1)
++      made.resize(n + 1);
++    if (!first) {
++      made[0].front.assign(rows, 0.f);
++      made[0].cuts.assign({0., width});
++    }
++    for (int i = first; i < n; ++i) {
++      FloorSpot at;
++      bool fits;
++      put(plan[i], i == first && first ? kept[i] : made[i], made[i + 1], at, fits);
++      if (!fits)
+         return inf;
+-      if (b.second && rank2 < inf)
+-        at = at2;
+       if (spots)
+         spots->push_back(at);
+-      const int from = clamp(int(lround(at.y / step)), 0, max(0, rows - n));
+-      for (int j = 0; j < min(n, rows - from); ++j)
+-        if (e.r[j] > -1e8f)
+-          front[from + j] = max(front[from + j], float(at.x) + e.r[j]);
+-      cuts.erase(remove_if(cuts.begin(), cuts.end(), [&](double c) { return c > at.y - 1 && c < at.y + h + 1 && c > 1 && c < width - 1; }), cuts.end());
+-      if (at.y > 1)
+-        cuts.push_back(at.y);
+-      if (at.y + h < width - 1)
+-        cuts.push_back(at.y + h);
+     }
+     double mean = 0, top = 0;
+-    for (float x : front)
++    for (float x : (first < n ? made : kept)[n].front)
+       mean += x / rows, top = max(top, double(x));
+     return mean + .6 * (top - mean); // small pieces fill only part of a stepped end
+   }
++  void commit(int size, int first = 0) {
++    if (int(kept.size()) < size + 1)
++      kept.resize(size + 1);
++    for (int i = first ? first + 1 : 0; i <= size; ++i)
++      swap(kept[i], made[i]);
++  }
+ };
+ 
+ struct FloorPlan {
+@@ -204,32 +243,51 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
+     cerr << "seeds " << ready.size() << " best " << ready[0].first << "\n";
+   if (ready.size() > 5)
+     ready.resize(5);
+-  const int restarts = 8;
+-  vector<FloorPlan> keep;
+-  for (int r = 0; r < restarts && !expired(); ++r) {
+-    out.clear();
+-    vector<FloorBlock> cur;
+-    const bool warmStart = r < int(ready.size());
+-    if (warmStart)
+-      cur = ready[r].second;
++  // Anneal several plans side by side and drop the worst half three times. The cooling
++  // goes on, so nearly half of the time belongs to the two best plans.
++  struct Chain {
++    vector<FloorBlock> cur, top;
++    double e, best;
++    bool warm;
++    vector<FloorPlan> seen;
++  };
++  vector<Chain> chains;
++  for (int r = 0; r < 8; ++r) {
++    Chain c;
++    c.warm = r < int(ready.size());
++    if (c.warm)
++      c.cur = ready[r].second;
+     else {
+       for (int i : use)
+-        cur.push_back({draw(i), demand[i]});
+-      shuffle(cur.begin(), cur.end(), rng);
++        c.cur.push_back({draw(i), demand[i]});
++      shuffle(c.cur.begin(), c.cur.end(), rng);
+     }
+-    double e = f.place(cur, nullptr) + 3 * cur.size(), best = e;
+-    vector<FloorBlock> top = cur;
+-    const double from = spent(), until = seconds * (r + 1) / restarts;
+-    for (;;) {
+-      double part = (spent() - from) / max(1e-3, until - from);
+-      if (part >= 1 || expired())
+-        break;
+-      for (int inner = 0; inner < 60; ++inner) {
+-        const double temp = warmStart ? 30 * pow(.037, part) : 90 * pow(.012, part);
+-        auto q = cur;
+-        int a = rng() % q.size(), op = rng() % 100;
++    c.top = c.cur;
++    c.e = c.best = f.place(c.cur, nullptr) + 3 * c.cur.size();
++    chains.push_back(std::move(c));
++  }
++  const double from = spent(), length = max(1e-3, seconds - from);
++  for (;;) {
++    const double part = (spent() - from) / length;
++    if (part >= 1 || expired())
++      break;
++    const size_t live = part < .25 ? 8 : part < .5 ? 4 : part < .75 ? 2 : 1;
++    if (live < chains.size()) {
++      stable_sort(chains.begin(), chains.end(), [](auto &a, auto &b) { return a.best < b.best; });
++      for (size_t j = live; j < chains.size(); ++j)
++        out.insert(out.end(), chains[j].seen.begin(), chains[j].seen.end());
++      chains.resize(live);
++    }
++    for (auto &c : chains) {
++      const double temp = c.warm ? 30 * pow(.037, part) : 90 * pow(.012, part);
++      f.place(c.cur, nullptr);
++      f.commit(c.cur.size());
++      for (int inner = 0; inner < 400; ++inner) {
++        auto q = c.cur;
++        const int size = q.size();
++        int a = rng() % size, op = rng() % 100, first = a;
+         const int id = all[q[a].kind].id;
+-        if (op < 30) {
++        if (op < 27) {
+           // Another lane kind, often of nearly the same height.
+           if (rng() % 2) {
+             auto &m = menu[id];
+@@ -237,25 +295,34 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
+             q[a].kind = m[clamp(at + int(rng() % 9) - 4, 0, int(m.size()) - 1)];
+           } else
+             q[a].kind = draw(id);
+-        } else if (op < 52)
+-          swap(q[a], q[rng() % q.size()]);
+-        else if (op < 62) {
++        } else if (op < 35)
++          q[a].turn = !q[a].turn;
++        else if (op < 54) {
++          int b = rng() % size;
++          swap(q[a], q[b]);
++          first = min(a, b);
++        } else if (op < 63) {
+           auto b = q[a];
+           q.erase(q.begin() + a);
+-          q.insert(q.begin() + rng() % (q.size() + 1), b);
++          int to = rng() % (q.size() + 1);
++          q.insert(q.begin() + to, b);
++          first = min(a, to);
+         } else if (op < 72) {
+           if (q[a].cnt < 4 || q.size() > 3 * use.size() + 4)
+             continue;
+-          FloorBlock b{rng() % 2 ? q[a].kind : draw(id), 1 + int(rng() % (q[a].cnt - 1))};
++          FloorBlock b{rng() % 2 ? q[a].kind : draw(id), 1 + int(rng() % (q[a].cnt - 1)), false, rng() % 2 == 0};
+           q[a].cnt -= b.cnt;
+-          q.insert(q.begin() + rng() % (q.size() + 1), b);
++          int to = rng() % (q.size() + 1);
++          q.insert(q.begin() + to, b);
++          first = min(a, to);
+         } else if (op < 97) {
+           int b = -1, seen = 0;
+-          for (int j = 0; j < int(q.size()); ++j)
++          for (int j = 0; j < size; ++j)
+             if (j != a && all[q[j].kind].id == id && rng() % ++seen == 0)
+               b = j;
+           if (b < 0)
+             continue;
++          first = min(a, b);
+           if (op < 78) {
+             q[b].cnt += q[a].cnt;
+             q.erase(q.begin() + a);
+@@ -267,28 +334,31 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
+           }
+         } else
+           q[a].second = !q[a].second;
+-        double c = f.place(q, nullptr) + 3 * q.size();
++        double e = f.place(q, nullptr, first) + 3 * q.size();
+         ++evals;
+-        if (c < e || uni() < exp((e - c) / temp)) {
+-          e = c;
+-          cur = std::move(q);
+-          if (e < best - 1e-9) {
+-            best = e, top = cur;
+-            if ((part > .5 || warmStart) && best < 1.09 * L)
+-              out.push_back({best, top});
++        if (e < c.e || uni() < exp((c.e - e) / temp)) {
++          f.commit(q.size(), first);
++          c.e = e;
++          c.cur = std::move(q);
++          if (e < c.best - 1e-9) {
++            c.best = e, c.top = c.cur;
++            if ((part > .5 || c.warm) && e < 1.09 * L)
++              c.seen.push_back({e, c.top});
+           }
+         }
+       }
+     }
+-    // A few different plans per start, the drafts depend on more than the plan length.
+-    double lastCost = -inf;
+-    int kept = 0;
+-    for (size_t j = out.size(); j-- > 0 && kept < 7;)
+-      if (out[j].cost > lastCost + 4)
+-        lastCost = out[j].cost, keep.push_back(out[j]), ++kept;
+-    if (debug)
+-      cerr << "floor " << r << " best " << best << " blocks " << top.size() << " evals " << evals << "\n";
+   }
++  for (auto &c : chains)
++    out.insert(out.end(), c.seen.begin(), c.seen.end());
++  // A few different plans per level, the drafts depend on more than the plan length.
++  vector<FloorPlan> keep;
++  stable_sort(out.begin(), out.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
++  for (auto &p : out)
++    if (keep.empty() || p.cost > keep.back().cost + .8)
++      keep.push_back(std::move(p));
++  if (debug)
++    cerr << "floor best " << (keep.empty() ? 0 : keep[0].cost) << " evals " << evals << "\n";
+   stable_sort(keep.begin(), keep.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
+   if (keep.size() > 120)
+     keep.resize(120);
+@@ -297,20 +367,14 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
+ 
+ // Every block becomes a section of its own with an empty lane below it, so the regular
+ // builder pushes the blocks against the true front one after the other.
+-LanePlan floorDraft(const vector<LaneKind> &all, const FloorPlan &p) {
++TunePlan floorDraft(const vector<LaneKind> &all, const FloorPlan &p) {
+   Floor f(*this, all);
+   vector<FloorSpot> spots;
+   f.place(p.blocks, &spots);
+-  LanePlan plan;
++  TunePlan plan;
+   for (size_t j = 0; j < p.blocks.size(); ++j) {
+-    const auto &v = all[p.blocks[j].kind];
+-    LaneRun low, lane;
+-    low.h = spots[j].y;
+-    low.fix = true;
+-    lane.h = v.h;
+-    lane.cnt = p.blocks[j].cnt;
+-    lane.seq = laneSequence(v, (lane.cnt + 6) * 1.3 / v.rate + 2 * max(v.bx, v.by) + 400);
+-    plan.push_back({low, lane});
++    const auto &b = p.blocks[j];
++    plan.push_back({{-1, 0, false, true, spots[j].y}, {b.kind, b.cnt, b.turn, false, double(all[b.kind].h)}});
+   }
+   return plan;
+ }
+diff --git a/engine/laneplan.hpp b/engine/laneplan.hpp
+index e5a897d..c96bfb5 100644
+--- a/engine/laneplan.hpp
++++ b/engine/laneplan.hpp
+@@ -263,7 +263,7 @@ struct Section {
+   double length;
+ };
+ struct Proposal {
+-  double cost;
++  double cost, reuse;
+   vector<Section> parts;
+ };
+ 
+@@ -633,7 +633,7 @@ vector<Proposal> laneProposals(const vector<Stack> &stacks, const vector<int> &u
+       parts[j].length = length[j];
+     }
+     if (left < .2 * area)
+-      out.push_back({cost + 14. * ids.size(), std::move(parts)});
++      out.push_back({cost + 14. * ids.size(), reuse, std::move(parts)});
+     return cost;
+   };
+   auto late = [&] {
+@@ -653,14 +653,25 @@ vector<Proposal> laneProposals(const vector<Stack> &stacks, const vector<int> &u
+     for (int k = 0; k < n && !late(); ++k)
+       if (k != ij.first && k != ij.second)
+         three.push_back({test({ij.first, ij.second, k}), {ij.first, ij.second, k}});
+-  sort(three.begin(), three.end());
+-  for (size_t q = 0; q < min(size_t(80), three.size()); ++q)
+-    for (int k = 0; k < n && !late(); ++k)
+-      if (find(three[q].second.begin(), three[q].second.end(), k) == three[q].second.end()) {
+-        auto ids = three[q].second;
+-        ids.push_back(k);
+-        test(ids);
+-      }
++  // Extend the best plans of three sections, then the best ones of four.
++  int most = 5;
++#ifdef LANE_EXP
++  if (getenv("SECTIONS"))
++    most = atoi(getenv("SECTIONS"));
++#endif
++  auto level = std::move(three);
++  for (int size = 4; size <= most; ++size) {
++    sort(level.begin(), level.end());
++    vector<pair<double, vector<int>>> next;
++    for (size_t q = 0; q < min(size_t(size == 4 ? 80 : 40), level.size()); ++q)
++      for (int k = 0; k < n && !late(); ++k)
++        if (find(level[q].second.begin(), level[q].second.end(), k) == level[q].second.end()) {
++          auto ids = level[q].second;
++          ids.push_back(k);
++          next.push_back({test(ids), ids});
++        }
++    level = std::move(next);
++  }
+   sort(out.begin(), out.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
+   // Improve the best plans one section at a time. The dual prices of the plan say which
+   // types are still expensive, the knapsack answers with a stack that makes more of them.
+diff --git a/engine/lanes.hpp b/engine/lanes.hpp
+index 1529fa4..c1e448e 100644
+--- a/engine/lanes.hpp
++++ b/engine/lanes.hpp
+@@ -1,8 +1,4 @@
+-// Mode 40, inside Solver. Lane drafts come from the planner as s.warm:
+-//   id >= 0   piece of the current lane: angle, lower left corner inside its lane
+-//   id == -2  closes a lane:    a = lane height, x = pieces in use (the rest are spares)
+-//   id == -3  closes a section, id == -1 closes a draft.
+-// A lane moves as one rigid block, so the interlocked lattice inside keeps its exact
++// Mode 40, inside Solver. Drafts come from the planner in laneplan.hpp. A lane moves as one rigid block, so the interlocked lattice inside keeps its exact
+ // offsets. The regular beam fills voids and the front with the remaining pieces. Local
+ // search changes lane order, piece counts and direction. Only saveFit() output leaves.
+ struct LaneRun {
+@@ -137,7 +133,28 @@ struct LaneSearch {
+       ++cut;
+       return max(seed.plan.used, 1.03 * L);
+     }
++#ifdef LANE_EXP
++    static const bool show = getenv("LANE_SHOW");
++    if (show && evals <= 150) {
++      // front mean and top, laid area, missing area of large, middle and small types
++      double mean = 0, large = 0, miss[3] = {}, laid = 0;
++      for (auto &sh : s.shapes)
++        large = max(large, sh.area);
++      for (int j = 0; j < H; ++j)
++        mean += front[j] / H;
++      for (size_t i = 0; i < need.size(); ++i) {
++        const double x = s.shapes[i].area / W;
++        miss[s.shapes[i].area > .3 * large ? 0 : s.shapes[i].area > .06 * large ? 1 : 2] += need[i] * x;
++        laid += (demand[i] - need[i]) * x;
++      }
++      cerr << "LAID " << evals << " " << seed.plan.used << " " << mean << " " << laid << " " << miss[0] << " " << miss[1] << " " << miss[2];
++    }
++#endif
+     double used = fill(seed, need, variant, stop, false);
++#ifdef LANE_EXP
++    if (show && evals <= 150)
++      cerr << " " << used << "\n";
++#endif
+     if (used < 1.06 * L)
+       out = {std::move(seed), std::move(need), true};
+     return used;
+@@ -209,85 +226,15 @@ struct LaneSearch {
+     for (auto &b : lane.seq)
+       b.x -= low;
+   }
+-
+-  void mutate(LanePlan &p) {
+-    int a = rng() % p.size();
+-    auto &sec = p[a];
+-    if (sec.empty())
+-      return;
+-    int l = rng() % sec.size(), op = rng() % 100;
+-    if (sec.size() == 2 && sec[0].fix && sec[0].seq.empty()) {
+-      // A free block: the lane below only keeps its height above the edge.
+-      LaneRun &run = sec[1];
+-      if (run.seq.empty())
+-        return;
+-      if (op < 25)
+-        run.cnt = clamp(run.cnt + (rng() % 2 ? 1 : -1), 0, int(run.seq.size()));
+-      else if (op < 50) {
+-        vector<int> same;
+-        for (int j = 0; j < int(p.size()); ++j)
+-          if (j != a && p[j].size() == 2 && !p[j][1].seq.empty() && p[j][1].seq[0].id == run.seq[0].id)
+-            same.push_back(j);
+-        const int by = rng() % 2 ? 1 : -1;
+-        run.cnt = clamp(run.cnt + by, 0, int(run.seq.size()));
+-        if (!same.empty()) {
+-          auto &o = p[same[rng() % same.size()]][1];
+-          o.cnt = clamp(o.cnt - by, 0, int(o.seq.size()));
+-        }
+-      } else if (op < 72) {
+-        turn(run);
+-      } else if (op < 88 && p.size() > 1) {
+-        int b = a + 1 < int(p.size()) ? a + 1 : a - 1;
+-        swap(p[a], p[b]);
+-      } else {
+-        // Let the block slide a little across the width.
+-        double top = floor(W + 1e-6) - run.h;
+-        sec[0].h = clamp(sec[0].h + (int(rng() % 21) - 10) * .8, 0., max(0., top));
+-      }
+-      return;
+-    }
+-    auto pinned = [](const LaneRun &x) { return x.fix; };
+-    auto adjust = [&](LaneRun &x, int by) {
+-      x.cnt = clamp(x.cnt + by, 0, int(x.seq.size()));
+-    };
+-    if (op < 34)
+-      adjust(sec[l], rng() % 2 ? 1 : -1);
+-    else if (op < 46) {
+-      // Lengthen or shorten a whole section, optionally at the cost of another.
+-      int by = rng() % 2 ? 1 : -1;
+-      for (auto &x : sec)
+-        adjust(x, by * max(1, int(lround(x.cnt * (.01 + .0004 * (rng() % 80))))));
+-      if (p.size() > 1 && rng() % 2)
+-        for (auto &x : p[(a + 1 + rng() % (p.size() - 1)) % p.size()])
+-          adjust(x, -by * max(1, int(lround(x.cnt * .025))));
+-    } else if (op < 68) {
+-      int m = rng() % sec.size();
+-      if (m == l) {
+-        if (none_of(sec.begin(), sec.end(), pinned))
+-          reverse(sec.begin(), sec.end());
+-      } else if (!sec[l].fix && !sec[m].fix)
+-        swap(sec[l], sec[m]);
+-    } else if (op < 78 && p.size() > 1) {
+-      auto &other = p[(a + 1 + rng() % (p.size() - 1)) % p.size()];
+-      if (none_of(sec.begin(), sec.end(), pinned) && none_of(other.begin(), other.end(), pinned))
+-        swap(sec, other);
+-    }
+-    else if (op < 90)
+-      turn(sec[l]);
+-    else if (none_of(sec.begin(), sec.end(), pinned)) {
+-      for (auto &x : sec)
+-        turn(x);
+-      reverse(sec.begin(), sec.end());
+-    }
+-  }
+ };
+ 
++#include "tune.hpp"
+ #include "floor.hpp"
+ 
+ // Turn section proposals into many integer drafts: order of sections and lanes, and
+ // the number of pieces per lane vary. Small types may stay out of the lanes.
+-vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budget,
+-                           bool debug, double reuse, bool join, bool tie) {
++vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budget,
++                           bool debug, pair<double, double> reuse, bool join, bool tie, unique_ptr<Tuner> &tuner) {
+   const double first = chrono::duration<double>(deadline - Clock::now()).count();
+   double largest = 0;
+   for (auto &s : shapes)
+@@ -304,41 +251,49 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+     for (int i = 0; i < int(shapes.size()); ++i)
+       if (any_of(all.begin(), all.end(), [&](auto &v) { return v.id == i; }))
+         use.push_back(i), need.push_back(demand[i]);
+-    laneStacks(all, use, need, 2500, reuse, &price);
++    laneStacks(all, use, need, 2500, reuse.first, &price);
+     if (!price.empty())
+-      tieLanes(all, price, min(1.5, .05 * budget), 2500, reuse);
++      tieLanes(all, price, min(1.5, .05 * budget), 2500, reuse.first);
+     if (debug)
+       cerr << "plan ties " << count_if(all.begin(), all.end(), [](auto &v) { return v.kind == 't'; }) << "\n";
+   }
++  tuner = make_unique<Tuner>(*this, all, demand);
+   // The planner always gets a share of the time that the lane kinds left over.
+   const double until = min(.8 * budget, .85 * chrono::duration<double>(deadline - Clock::now()).count());
+   vector<Proposal> found;
+-  vector<vector<Stack>> store(4);
++  // Matched seams lose less cloth than ragged ones, but which of the two a plan gets is not
++  // known yet. Plan for both and let the outlines decide in tunePlans().
++  vector<vector<Stack>> store(8);
+   deque<Stack> fresh;
+   int slot = 0;
+-  for (double limit : {.10, .035})
+-    for (double typical : {2500., 1300.}) {
+-      vector<int> use;
+-      Vec need;
+-      for (int i = 0; i < int(shapes.size()); ++i)
+-        if (shapes[i].area >= limit * largest &&
+-            any_of(all.begin(), all.end(), [&](auto &v) { return v.id == i; })) {
+-          use.push_back(i);
+-          need.push_back(demand[i]);
++  vector<Proposal> group[2];
++  for (int g = 0; g < 2; ++g)
++    for (double limit : {.10, .035})
++      for (double typical : {2500., 1300.}) {
++        const double lost = g ? reuse.second : reuse.first;
++        vector<int> use;
++        Vec need;
++        double free = 0;
++        for (int i = 0; i < int(shapes.size()); ++i)
++          if (shapes[i].area >= limit * largest &&
++              any_of(all.begin(), all.end(), [&](auto &v) { return v.id == i; })) {
++            use.push_back(i);
++            need.push_back(demand[i]);
++          } else
++            free += shapes[i].area * demand[i];
++        auto &stacks = store[slot++];
++        stacks = laneStacks(all, use, need, typical, lost);
++        for (auto &p : laneProposals(stacks, use, need, .74, until, all, lost, fresh, 60, join)) {
++          p.cost += .35 * free / W; // most of the small pieces fit in voids
++          group[g].push_back(std::move(p));
+         }
+-      auto &stacks = store[slot++];
+-      stacks = laneStacks(all, use, need, typical, reuse);
+-      auto part = laneProposals(stacks, use, need, .74, until, all, reuse, fresh, 60, join);
+-      double free = 0;
+-      for (int i = 0; i < int(shapes.size()); ++i)
+-        if (find(use.begin(), use.end(), i) == use.end())
+-          free += shapes[i].area * demand[i];
+-      for (auto &p : part) {
+-        p.cost += .35 * free / W; // most of the small pieces fit in voids
+-        found.push_back(p);
+       }
+-    }
+-  stable_sort(found.begin(), found.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
++  for (auto &g : group)
++    stable_sort(g.begin(), g.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
++  for (size_t q = 0; q < max(group[0].size(), group[1].size()); ++q)
++    for (auto &g : group)
++      if (q < g.size())
++        found.push_back(std::move(g[q]));
+   if (debug)
+     cerr << "plan kinds " << all.size() << " proposals " << found.size() << " best "
+          << (found.empty() ? 0 : found[0].cost) << " sections "
+@@ -346,21 +301,25 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+          << first - chrono::duration<double>(deadline - Clock::now()).count() << "\n";
+   // Free floor plans start from the section plans. They are the only ones for kits with so
+   // many types that no choice of four sections matches.
+-  vector<LanePlan> open;
++  vector<TunePlan> open;
+   {
+-    const double share = (found.empty() ? .25 : .12) * budget;
++    double share = (found.empty() ? .25 : .12) * budget;
++#ifdef LANE_EXP
++    if (getenv("FLOOR_SEC"))
++      share = atof(getenv("FLOOR_SEC"));
++#endif
+     vector<vector<FloorBlock>> seeds;
+     for (size_t q = 0; q < found.size() && q < 150; ++q) {
+       vector<FloorBlock> blocks;
+       for (auto &part : found[q].parts)
+         for (auto [k, c] : part.stack->lanes) {
+-          const int n = int(lround(all[k].rate * part.length - all[k].lost * reuse));
++          const int n = int(lround(all[k].rate * part.length - all[k].lost * found[q].reuse));
+           for (int i = 0; i < c && n > 0; ++i)
+             blocks.push_back({k, n});
+         }
+       seeds.push_back(std::move(blocks));
+     }
+-    vector<pair<double, LanePlan>> both;
++    vector<pair<double, TunePlan>> both;
+     for (double limit : {.10, .035}) {
+       double free = 0;
+       for (int i = 0; i < int(shapes.size()); ++i)
+@@ -376,7 +335,7 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+     for (auto &b : both)
+       open.push_back(std::move(b.second));
+   }
+-  vector<LanePlan> out;
++  vector<TunePlan> out;
+   for (int r = 0; r < 160 && !found.empty(); ++r) {
+     int pick = r;
+     if (r >= min(60, int(found.size())))
+@@ -404,15 +363,17 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+     for (auto &q : parts)
+       stretch.push_back(q.length * (.975 + .045 * (rng() % 1000) / 1000.) + 10);
+     auto makeRun = [&](int k, double length) {
+-      LaneRun lane;
++      TuneLane lane;
+       lane.h = all[k].h;
+-      lane.seq = all[k].kind == 't' ? tiedSequence(all, ties[k], length * 1.12 + 250)
+-                                    : laneSequence(all[k], length * 1.12 + 250);
+-      for (auto &b : lane.seq)
+-        lane.cnt += b.x + all[k].bx * (all[k].kind == 'r') + all[k].by * (all[k].kind != 'r') <= length;
++      lane.kind = k;
++      for (auto &b : tuner->poses(k)) {
++        if (b.x > length)
++          break;
++        lane.cnt += b.x + (all[k].kind == 'r' ? all[k].bx : all[k].by) <= length;
++      }
+       return lane;
+     };
+-    LanePlan plan;
++    TunePlan plan;
+     const int width = int(floor(W + 1e-6));
+     for (size_t j = 0; j < parts.size(); ++j) {
+       // Joined lanes keep one height range in both sections: lanes along the whole sheet
+@@ -420,18 +381,18 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+       map<int, int> rest;
+       for (auto [k, c] : parts[j].stack->lanes)
+         rest[k] += c;
+-      LaneSection bottom, top, sec;
++      vector<TuneLane> bottom, top, sec;
+       double total = 0;
+-      auto put = [&](LaneSection &to, const map<int, int> &lanes, bool starts, double length) {
++      auto put = [&](vector<TuneLane> &to, const map<int, int> &lanes, bool starts, double length) {
+         for (auto [k, c] : lanes) {
+           rest[k] -= c;
+           for (int i = 0; i < c; ++i) {
+-            LaneRun lane;
++            TuneLane lane;
+             if (starts)
+               lane = makeRun(k, length);
+             lane.h = all[k].h;
+             lane.fix = true;
+-            to.push_back(std::move(lane));
++            to.push_back(lane);
+           }
+         }
+       };
+@@ -443,11 +404,11 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+       for (auto [k, c] : rest) {
+         if (c < 1)
+           continue;
+-        LaneRun lane = makeRun(k, stretch[j]);
++        const TuneLane lane = makeRun(k, stretch[j]);
+         for (int i = 0; i < c; ++i)
+           sec.push_back(lane);
+       }
+-      auto key = [&](const LaneRun &l) { return l.seq.empty() ? 0 : rank[l.seq[0].id]; };
++      auto key = [&](const TuneLane &l) { return l.kind < 0 ? 0 : rank[all[l.kind].id]; };
+       stable_sort(sec.begin(), sec.end(), [&](auto &a, auto &b) { return key(a) < key(b); });
+       if (rng() % 4 == 0)
+         reverse(sec.begin(), sec.end());
+@@ -456,7 +417,7 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+         for (auto *group : {&sec, &top})
+           for (auto &l : *group)
+             total += l.h;
+-        LaneRun spacer;
++        TuneLane spacer;
+         spacer.h = max(0., width - total);
+         spacer.fix = true;
+         sec.push_back(spacer);
+@@ -466,8 +427,21 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+     }
+     out.push_back(std::move(plan));
+   }
++  double tuneTime = .15 * budget;
++#ifdef LANE_EXP
++  if (getenv("TUNE_SEC"))
++    tuneTime = atof(getenv("TUNE_SEC"));
++#endif
++  if (tuneTime > 0 && !out.empty()) {
++    auto seeds = out;
++    seeds.resize(min(size_t(64), seeds.size()));
++    auto mixed = tunePlans(*tuner, std::move(seeds), tuneTime, rng, debug);
++    for (size_t k = 0; k < out.size() && mixed.size() < 90; ++k)
++      mixed.push_back(std::move(out[k]));
++    out = std::move(mixed);
++  }
+   // Alternate the two kinds of plans, the time for first drafts may run out.
+-  vector<LanePlan> turns;
++  vector<TunePlan> turns;
+   for (size_t a = 0, b = 0; a < open.size() || b < out.size();) {
+     for (int k = 0; k < 2 && b < out.size(); ++k)
+       turns.push_back(std::move(out[b++]));
+@@ -478,7 +452,7 @@ vector<LanePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
+ }
+ 
+ Layout laneDrafts(int target, int rounds) {
+-  if (!targetOnly || !locked.empty() || target < 1)
++  if (!targetOnly || !locked.empty() || !warm.empty() || target < 1)
+     return {};
+   LaneSearch z{*this, target};
+   for (auto &sh : shapes) {
+@@ -490,7 +464,7 @@ Layout laneDrafts(int target, int rounds) {
+   const auto begin = Clock::now();
+   const double budget = chrono::duration<double>(deadline - begin).count();
+   auto spent = [&] { return chrono::duration<double>(Clock::now() - begin).count(); };
+-#ifdef SEAMNEST_RESEARCH
++#ifdef LANE_EXP
+   const bool debug = getenv("SEAMNEST_LANE_DEBUG");
+ #else
+   constexpr bool debug = false;
+@@ -499,36 +473,20 @@ Layout laneDrafts(int target, int rounds) {
+   // the use of lanes that run on through the seams or of tied lanes. Every worker assumes
+   // something else.
+   struct Style {
+-    double reuse;
++    pair<double, double> reuse;
+     bool join, tie;
+   };
+-  constexpr Style styles[]{{.4, true, false}, {.4, false, false}, {.4, true, true},
+-                           {.25, false, false}, {.4, false, true}, {.55, true, false}};
++  constexpr Style styles[]{{{.2, .4}, true, false}, {{.1, .3}, false, false}, {{.2, .4}, true, true},
++                           {{0., .25}, false, false}, {{.2, .4}, false, true}, {{.3, .55}, true, false}};
++#ifdef LANE_EXP
++  Style style = styles[max(0, rounds - 1) % 6];
++  if (getenv("REUSE"))
++    style.reuse = {atof(getenv("REUSE")), atof(getenv("REUSE2"))};
++#else
+   const Style style = styles[max(0, rounds - 1) % 6];
+-  vector<LanePlan> plans(1);
+-  LaneSection sec;
+-  LaneRun lane;
+-  for (auto &p : warm) {
+-    if (p.id >= int(shapes.size()))
+-      return {};
+-    if (p.id >= 0)
+-      lane.seq.push_back(p);
+-    else {
+-      if (p.id == -2) {
+-        lane.h = p.a;
+-        lane.cnt = int(p.x);
+-        sec.push_back(std::move(lane));
+-      } else if (p.id == -3)
+-        plans.back().push_back(std::move(sec));
+-      else
+-        plans.emplace_back();
+-      if (p.id == -3)
+-        sec = {};
+-      lane = {};
+-    }
+-  }
+-  if (warm.empty())
+-    plans = planLanes(z.demand, z.rng, budget, debug, style.reuse, style.join, style.tie);
++#endif
++  unique_ptr<Tuner> tuner;
++  const auto plans = planLanes(z.demand, z.rng, budget, debug, style.reuse, style.join, style.tie, tuner);
+   double largest = 0;
+   for (auto &sh : shapes)
+     largest = max(largest, sh.area);
+@@ -569,9 +527,8 @@ Layout laneDrafts(int target, int rounds) {
+       z.small = min(z.small, min(s.p.w, s.p.h));
+   }
+   struct Chain {
+-    LanePlan plan, bestPlan;
++    TunePlan plan, bestPlan;
+     double cur, best;
+-    int visits = 0;
+   };
+   struct Draft {
+     double used;
+@@ -583,7 +540,14 @@ Layout laneDrafts(int target, int rounds) {
+   vector<Chain> chains;
+   Layout failed;
+   double shortest = inf, fitTime = 0;
++#ifdef LANE_EXP
++  Layout dumped;
++#endif
+   auto keep = [&](double used, LaneSearch::Pending &v) {
++#ifdef LANE_EXP
++    if (used < shortest && v.ready)
++      dumped = v.b.plan;
++#endif
+     shortest = min(shortest, used);
+     if (used > L + 150 || !v.ready)
+       return;
+@@ -679,7 +643,7 @@ Layout laneDrafts(int target, int rounds) {
+     if (p.empty() || expired() || spent() > lastStart)
+       break;
+     LaneSearch::Pending v;
+-    double used = z.build(p, 0, v, L * 1.09);
++    double used = z.build(tuner->lanes(p), 0, v, L * 1.09);
+     keep(used, v);
+     chains.push_back({p, p, used, used});
+   }
+@@ -691,6 +655,14 @@ Layout laneDrafts(int target, int rounds) {
+   if (chains.size() > 8)
+     chains.resize(8);
+   double nextFit = 0;
++  int looks = 8;
++  double within = 125;
++#ifdef LANE_EXP
++  if (getenv("LOOKS"))
++    looks = atoi(getenv("LOOKS"));
++  if (getenv("WITHIN"))
++    within = atof(getenv("WITHIN"));
++#endif
+   while (!expired() && spent() < budget - .05) {
+     double part = spent() / budget;
+     if (strikes >= 2 && z.tiny > 0) {
+@@ -700,7 +672,7 @@ Layout laneDrafts(int target, int rounds) {
+       for (auto &c : chains) {
+         LaneSearch::Pending v;
+         c.plan = c.bestPlan;
+-        c.cur = c.best = z.build(c.plan, 0, v, L * 1.05);
++        c.cur = c.best = z.build(tuner->lanes(c.plan), 0, v, L * 1.05);
+         keep(c.best, v);
+       }
+       if (debug)
+@@ -717,11 +689,19 @@ Layout laneDrafts(int target, int rounds) {
+     for (auto &c : chains) {
+       if (expired())
+         break;
+-      LanePlan q = c.plan;
+-      for (int k = 1 + (z.rng() % 3 == 0); k > 0; --k)
+-        z.mutate(q);
++      // Rate a few changes by their outlines and build only the most promising one.
++      TunePlan q;
++      double rank = inf;
++      for (int t = 1 + z.rng() % looks; t > 0; --t) {
++        TunePlan o = c.plan;
++        for (int k = 1 + (z.rng() % 3 == 0); k > 0; --k)
++          tuner->mutate(o, z.rng);
++        const double r = tuner->rate(o);
++        if (r < rank)
++          rank = r, q = std::move(o);
++      }
+       LaneSearch::Pending v;
+-      double used = z.build(q, z.rng() % 3, v, c.cur + 3 * (9. * (1 - part) + .6));
++      double used = z.build(tuner->lanes(q), z.rng() % 3, v, c.cur + 3 * (9. * (1 - part) + .6));
+       double temp = 9. * (1 - part) + .6;
+       if (used < c.cur || exp((c.cur - used) / temp) > (z.rng() % 100000) / 100000.) {
+         c.cur = used;
+@@ -738,7 +718,7 @@ Layout laneDrafts(int target, int rounds) {
+         return done();
+     }
+     if (!pool.empty() && spent() > nextFit && fitTime < .3 * spent() + .5) {
+-      if (pool[0].used < L + 125 && repair(24))
++      if (pool[0].used < L + within && repair(24))
+         return done();
+       nextFit = spent() + .4;
+     }
+@@ -748,5 +728,12 @@ Layout laneDrafts(int target, int rounds) {
+   failed = {};
+   failed.repairs = z.evals;
+   failed.used = shortest;
++#ifdef LANE_EXP
++  if (getenv("LANE_DUMP")) {
++    ofstream o(getenv("LANE_DUMP"));
++    for (auto &b : dumped.poses)
++      o << b.id << " " << b.a << " " << b.x << " " << b.y << "\n";
++  }
++#endif
+   return failed;
+ }
+diff --git a/engine/nest.cpp b/engine/nest.cpp
+index d29c9c3..0c16945 100644
+--- a/engine/nest.cpp
++++ b/engine/nest.cpp
+@@ -7,6 +7,9 @@
+ #include <cmath>
+ #include <cstring>
+ #include <deque>
++#ifdef LANE_EXP
++#include <fstream>
++#endif
+ #include <iomanip>
+ #include <iostream>
+ #include <limits>
+diff --git a/engine/race.py b/engine/race.py
+index d96da24..811e60f 100644
+--- a/engine/race.py
++++ b/engine/race.py
+@@ -9,6 +9,9 @@ import tempfile
+ import time
+ 
+ LANES = 40
++# Strip width of the drafts. The exact repair absorbs the rounding, and coarse strips
++# give about twice as many drafts per second as 2 mm.
++STEP = 4.0
+ 
+ 
+ def workers():
+@@ -59,7 +62,7 @@ class LaneRace:
+             seconds /= 2
+         self.round += 1
+         data, cap = self.encode(
+-            self.p, LANES, self.gap, 2.0, (), self.round, seconds, (), self.target
++            self.p, LANES, self.gap, STEP, (), self.round, seconds, (), self.target
+         )
+         if cap < self.target:
+             return False
+diff --git a/engine/relocate.hpp b/engine/relocate.hpp
+index d47ebfb..40b7979 100644
+--- a/engine/relocate.hpp
++++ b/engine/relocate.hpp
+@@ -3,85 +3,108 @@
+ using V = compaction::Vector2;
+ using B = compaction::Body;
+ struct RepairFit : compaction::Squeeze {
+-  // Reuse inverse edge lengths and ray slopes for all nearby vertices
+-  // at this pose. Invalidate the cache after every continuous update.
+-  struct Edge {
+-    V p, dir;
+-    double ey, r2, slope;
++  // Edges of every piece at its current pose, one array per number so that the compiler
++  // can test several edges at once. Refreshed after every continuous update.
++  struct Edges {
++    vector<double> x, y, dx, dy, ey, r2, slope, lowX, highX, lowY, highY;
++    bool ready = false;
++    void resize(int n) {
++      for (auto *q : {&x, &y, &dx, &dy, &ey, &r2, &slope, &lowX, &highX, &lowY, &highY})
++        q->resize(n);
++    }
+   };
+-  vector<vector<Edge>> edges;
+-  vector<int> near, side;
++  vector<Edges> edges;
++  Edges near, side; // the few edges that face the other piece
++  vector<double> gap2, cut;
+   bool linearize(double pad) {
+     edges.resize(v.size());
+     for (auto &group : edges)
+-      group.clear();
++      group.ready = false;
+     return sweep(pad,
+                  [this](int i, int j, double range) { nearest(i, j, range); });
+   }
++  void load(const B &b, Edges &e) const {
++    const int n = b.pts.size();
++    e.resize(n);
++    auto p = b.pts.back();
++    for (int k = 0; k < n; k++) {
++      auto q = b.pts[k], d = q - p;
++      e.x[k] = p.x, e.y[k] = p.y, e.dx[k] = d.x, e.dy[k] = d.y, e.ey[k] = q.y;
++      e.r2[k] = 1 / max(1e-18, norm2(d));
++      e.slope[k] = d.y == 0 ? 0. : d.x / d.y;
++      e.lowX[k] = min(p.x, q.x), e.highX[k] = max(p.x, q.x);
++      e.lowY[k] = min(p.y, q.y), e.highY[k] = max(p.y, q.y);
++      p = q;
++    }
++    e.ready = true;
++  }
++  // Squared distance from p to the closest of the first n edges, and the point there.
++  double closest(const Edges &e, int n, V p, V &hit) {
++    if (int(gap2.size()) < n)
++      gap2.resize(n), cut.resize(n);
++    const double *x = e.x.data(), *y = e.y.data(), *dx = e.dx.data(), *dy = e.dy.data(), *r2 = e.r2.data();
++    double *g = gap2.data(), *c = cut.data(), best = 1e18;
++    for (int k = 0; k < n; k++) {
++      const double u = p.x - x[k], w = p.y - y[k];
++      const double t = min(1., max(0., (u * dx[k] + w * dy[k]) * r2[k]));
++      const double a = u - t * dx[k], b = w - t * dy[k];
++      c[k] = t;
++      g[k] = a * a + b * b;
++    }
++    for (int k = 0; k < n; k++)
++      best = min(best, g[k]);
++    for (int k = 0; k < n; k++)
++      if (g[k] <= best) {
++        hit = {x[k] + c[k] * dx[k], y[k] + c[k] * dy[k]};
++        break;
++      }
++    return best;
++  }
+   void nearest(int i, int j, double pad) {
+     const auto &a = v[i];
+     auto &b = v[j];
+-    int n = b.pts.size();
+-    auto &cache = edges[j];
+-    if (cache.empty()) {
+-      cache.resize(n);
+-      auto p = b.pts.back();
+-      for (int k = 0; k < n; k++) {
+-        auto q = b.pts[k], d = q - p;
+-        cache[k] = {p, d, q.y, 1 / max(1e-18, norm2(d)),
+-                    d.y == 0 ? 0. : d.x / d.y};
+-        p = q;
+-      }
+-    }
++    const int n = b.pts.size();
++    auto &e = edges[j];
++    if (!e.ready)
++      load(b, e);
+     const double x0 = max(a.low.x, b.low.x - pad), x1 = min(a.high.x, b.high.x + pad);
+     const double y0 = max(a.low.y, b.low.y - pad), y1 = min(a.high.y, b.high.y + pad);
+-    // Only a few edges face the common region. The parity test needs the edges to its
+-    // right, the distance test the edges within the pad.
+-    near.clear();
+-    side.clear();
+-    for (int k = 0; k < n; k++) {
+-      auto &e = cache[k];
+-      const double lowY = min(e.p.y, e.ey), highY = max(e.p.y, e.ey), ex = e.p.x + e.dir.x;
+-      if (highY < y0 - pad || lowY > y1 + pad)
+-        continue;
+-      const double highX = max(e.p.x, ex);
+-      if (highX < x0 - pad)
+-        continue;
+-      if (highY >= y0 && lowY <= y1)
+-        side.push_back(k);
+-      if (min(e.p.x, ex) <= x1 + pad)
+-        near.push_back(k);
+-    }
++    // The parity test needs the edges to the right of the common region, the distance
++    // test the edges within the pad.
++    if (int(near.x.size()) < n)
++      near.resize(n), side.resize(n);
++    int nears = -1, sides = 0;
+     for (auto p : a.pts) {
+       if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1)
+         continue;
+-      bool inside = false;
+-      for (int k : side) {
+-        auto &e = cache[k];
+-        if ((e.p.y > p.y) != (e.ey > p.y) && p.x - e.p.x < (p.y - e.p.y) * e.slope)
+-          inside = !inside;
++      if (nears < 0) {
++        nears = 0;
++        for (int k = 0; k < n; k++) {
++          if (e.highY[k] < y0 - pad || e.lowY[k] > y1 + pad || e.highX[k] < x0 - pad)
++            continue;
++          if (e.highY[k] >= y0 && e.lowY[k] <= y1) {
++            side.x[sides] = e.x[k], side.y[sides] = e.y[k], side.ey[sides] = e.ey[k];
++            side.slope[sides++] = e.slope[k];
++          }
++          if (e.lowX[k] <= x1 + pad) {
++            near.x[nears] = e.x[k], near.y[nears] = e.y[k], near.dx[nears] = e.dx[k];
++            near.dy[nears] = e.dy[k], near.r2[nears++] = e.r2[k];
++          }
++        }
+       }
+-      double dist = inf;
++      int crossings = 0;
++      const double *sx = side.x.data(), *sy = side.y.data(), *se = side.ey.data(), *ss = side.slope.data();
++      for (int k = 0; k < sides; k++)
++        crossings += int(((sy[k] > p.y) != (se[k] > p.y)) & (p.x - sx[k] < (p.y - sy[k]) * ss[k]));
++      const bool inside = crossings & 1;
+       V hit{0, 0};
+-      auto test = [&](const Edge &e) {
+-        V d = p - e.p;
+-        double t = clamp(dot(d, e.dir) * e.r2, 0., 1.);
+-        V q = e.p + e.dir * t;
+-        double gap2 = norm2(q - p);
+-        if (gap2 < dist) {
+-          dist = gap2;
+-          hit = q;
+-        }
+-      };
+-      for (int k : near)
+-        test(cache[k]);
++      double dist = closest(near, nears, p, hit);
+       if (dist > pad * pad) {
+         if (!inside)
+           continue;
+-        for (auto &e : cache) // deep inside, the nearest edge may be anywhere
+-          test(e);
++        dist = closest(e, n, p, hit); // deep inside, the nearest edge may be anywhere
+       }
+-      double d = sqrt(max(1e-20, dist)) * (inside ? -1. : 1.);
++      const double d = sqrt(max(1e-20, dist)) * (inside ? -1. : 1.);
+       add(i, j, p, hit, (p - hit) * (1 / d), clearance - d);
+     }
+   }

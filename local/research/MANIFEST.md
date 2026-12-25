@@ -1,6 +1,6 @@
 # Danh mục tệp thí nghiệm
 
-Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để biết cái gì cần giữ, cái gì xóa được. Cập nhật 24/12/2026.
+Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để biết cái gì cần giữ, cái gì xóa được. Cập nhật 25/12/2026.
 
 **Quy ước từ nay:**
 1. Mỗi lần thí nghiệm chỉ ghi kết quả vào **một** thư mục `local/research/results/<ngày>-<tên-ngắn>/`, ví dụ `results/2026-12-24-modal-1k/`. Không tạo thư mục mới ở gốc repo, trong `.cache/` hay rải trong `exp/`.
@@ -40,6 +40,17 @@ Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để 
 | `exp/lane_plan*.py`, `lanes.py`, `lattice.py`, `lat2.py`, `lat3.py` | Bản thử ghép làn bằng Python, trước khi viết C++ | | có | Xóa được | — |
 | `exp/exp_*.py` | Thử nghiệm không tăng: draft, long, ps, tiles, warm (THI-NGHIEM phần 2) | | có | Sau thi | — |
 | `exp/*.sh`, `patch_*.py`, `port*.py`, `dbg.py`, `cmp_*.py`, `collect.py`, `dens.py`, `overlap.py`, `analyze_low.py`, `draw.py`, `cpp_lanes.py`, `race.py`, `test_lanes.py` | Kịch bản chạy, dựng, so sánh và vẽ trên WSL | | có | Sau thi | — |
+| `results/2026-12-24-khop-moi-noi/holdout-200.csv`, `full-holdout.jsonl` | Bản khớp đầu làn (86,04%) và bản trước (85,88%), đo cạnh nhau trên 200 tấm kiểm chứng | < 0,2 MB | chưa commit | **Giữ** | `exp/wide/mfull.py` |
+| `results/2026-12-24-khop-moi-noi/full-train.jsonl`, `cores-train.jsonl` | Cả bộ giải trên 86 tấm huấn luyện: so phiên bản và so số tiến trình | < 0,1 MB | chưa commit | **Giữ** | như trên |
+| `results/2026-12-24-khop-moi-noi/b1` đến `b7.jsonl` | Các lượt sàng cấu hình, một nhân 40 giây | 0,6 MB | chưa commit | **Giữ** | `exp/wide/mbench.py` |
+| `results/2026-12-24-khop-moi-noi/smoke*.jsonl` | Lượt chạy thử kịch bản | < 0,1 MB | chưa commit | Xóa được | — |
+| `results/2026-12-25-mep-lan/holdout-200.csv` | Bản thêm kiểu mép làn (86,27%) đặt cạnh bản khớp đầu làn (86,04%), 200 tấm kiểm chứng | < 0,1 MB | chưa commit | **Giữ** | `exp/wide/mfull.py` |
+| `results/2026-12-25-mep-lan/full-1000.jsonl`, `eval-1000.csv` | Cả bộ giải bản thêm kiểu mép: 849 tấm đo mới, 151 tấm giữ số của `modal-1k`. Cột `nguon` ghi rõ từng tấm | 0,4 MB | chưa commit | **Giữ** | như trên, danh sách `rest.txt` |
+| `results/2026-12-25-mep-lan/c1` đến `c4.jsonl` | Các lượt sàng cấu hình, một nhân 40 giây | 0,3 MB | chưa commit | **Giữ** | `exp/wide/mbench.py` |
+| `exp/wide/` | Mã của đợt khớp đầu làn và đợt thêm kiểu mép: đo trên Modal (`mbench.py`, `mfull.py`), dựng bản cố định (`ver.sh`), chạy test (`tests.sh`), danh sách tấm (`half.txt`, `half2.txt`, `dense.txt`, `rest.txt`, `big.txt`), các bản thử không tăng | 0,3 MB | chưa commit | Sau thi, riêng `mfull.py` và `mbench.py` giữ | — |
+| `results/2026-12-25-sua-cuc-bo/` | Bản sửa cục bộ (86,37% trên 200 tấm, 86,44% trên 1.000 tấm): `full-1000.jsonl`, `eval-1000.csv`, `holdout-200.csv`. Cả 1.000 tấm đều đo mới | 0,4 MB | chưa commit | **Giữ** | `exp/wide/mfull.py`, danh sách `train800.txt` và `holdout` |
+| `results/2026-12-25-xep-thang/` | Các lượt sàng của đợt sửa cục bộ, gồm cả những cách không tăng (THI-NGHIEM mục 2.7) | 3,7 MB | chưa commit | **Giữ** | `exp/wide/mbench.py` |
+| `exp/wide/latmix.cpp`, `lm.py` | Ước lượng độ khít khi trộn hai loại rập trong một ô lặp. Chạy trên máy nhà, không tốn Modal | < 0,1 MB | chưa commit | Sau thi | — |
 | `exp/img/` | Ảnh và JSON minh họa (bản nháp, sơ đồ chật) | 9 MB | có | Sau thi | `exp/draw.py` |
 | `exp/__pycache__/`, `exp/porttest.log` | Tệp tạm | | bỏ qua | Xóa được | — |
 
@@ -54,6 +65,14 @@ Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để 
 | WSL `~/seamnest` | Bản repo để dựng và chạy thí nghiệm, có `.venv` | 679 MB | Sau thi |
 | WSL `~/seam-base` | Bản repo gốc để đo đối chứng | 188 MB | Sau thi |
 | WSL `~/seam-prep` | Phiên khác dùng để chuẩn bị chung kết, **không tự xóa** | 792 MB | Hỏi người tạo |
+| Modal, profile `hanky77k1`, volume `seamnest-full` | Sơ đồ xếp của các lượt đo cả bộ giải. `/full-holdout/new/` là 200 sơ đồ của mốc 86,04%, `/full-1000/edge/` là 849 sơ đồ của bản thêm kiểu mép | — | Giữ đến sau thi |
+| Modal, profile `hoconlinea10`, volume `seamnest-full` | `/full-1000/patch2/` là 1.000 sơ đồ của bản sửa cục bộ | — | Giữ đến sau thi |
+| `.cache/engine-exp/` trên máy Windows | Engine thử nghiệm có nhiều công tắc của đợt sửa cục bộ. Bản chính thức đã nằm ở `engine/` | nhỏ | Sau thi |
+| WSL `~/seam-next` | Thư mục dựng và chạy test của đợt khớp đầu làn | 608 MB | Sau thi |
+| `.cache/ver/`, `.cache/bin/`, `.cache/engine-knobs/` trên máy Windows | Bản engine cố định và chương trình đã dựng để đo | 51 MB | Sau thi |
+| `timeline/` | Trang tiến trình, đã lên Vercel (dự án `seamnest-timeline`). `node_modules/` và `dist/` dựng lại được | 100 MB | **Giữ** mã, xóa được `node_modules/` |
+| `.cache/check86/`, `.cache/shots/`, WSL `~/seam-next/run/live` | Kịch bản kiểm lại mốc 86,27% và chụp thử trang tiến trình | nhỏ | Xóa được |
+| Modal, profile `hoconlinea10` | Tài khoản dùng từ 25/12/2026, thay `hanky77k1` đã hết credit. Các volume cũ vẫn nằm ở `hanky77k1` | — | Đang dùng |
 | WSL `/tmp/check1k.json` | Kết quả `check1k.py` lần gần nhất | nhỏ | Xóa được |
 
 ## 4. Đã dọn

@@ -95,21 +95,21 @@ if (
     "engine/place.hpp",
     "engine/laneplan.hpp",
     "engine/ties.hpp",
+    "engine/tune.hpp",
+    "engine/patch.hpp",
     "engine/floor.hpp",
     "engine/lanes.hpp",
   ].some((source) => statSync(exe).mtimeMs < statSync(source).mtimeMs)
 ) {
   const tmp = exe + "-" + process.pid;
-  run("c++", [
-    "-std=c++17",
-    "-O3",
-    "-ffast-math",
-    "-Wall",
-    "-Wextra",
-    "engine/nest.cpp",
-    "-o",
-    tmp,
-  ]);
+  const flags = ["-std=c++17", "-O3", "-ffast-math", "-Wall", "-Wextra"];
+  const files = ["engine/nest.cpp", "-o", tmp];
+  // The solver runs on the machine that compiles it, so use all of its instructions.
+  // Compilers without this option get the plain build.
+  const native = spawnSync("c++", [...flags, "-march=native", ...files], {
+    stdio: "ignore",
+  });
+  if (native.status !== 0) run("c++", [...flags, ...files]);
   renameSync(tmp, exe);
 }
 if (

@@ -6,6 +6,7 @@
 struct FloorBlock {
   int kind, cnt;
   bool second = false; // take the second best position
+  bool turn = false;   // the whole run turned by 180 degrees
 };
 struct FloorSpot {
   double y, x;
@@ -20,7 +21,7 @@ struct Floor {
   double width;
   static constexpr double step = 12;
   int rows;
-  map<pair<int, int>, FloorEdge> cache;
+  map<tuple<int, int, bool>, FloorEdge> cache;
   vector<vector<Pose>> chain;
   Floor(const Solver &solver, const vector<LaneKind> &kinds)
       : s(solver), all(kinds), width(floor(W + 1e-6)), rows(int(ceil(width / step))), chain(kinds.size()) {}
@@ -54,10 +55,20 @@ struct Floor {
       p = q;
     }
   }
-  const FloorEdge &edge(int kind, int cnt) {
-    auto it = cache.find({kind, cnt});
+  const FloorEdge &edge(int kind, int cnt, bool turned) {
+    auto it = cache.find({kind, cnt, turned});
     if (it != cache.end())
       return it->second;
+    if (turned) {
+      const FloorEdge &a = edge(kind, cnt, false);
+      const int n = a.l.size();
+      FloorEdge e;
+      e.l.assign(n, 1e9f), e.r.assign(n, -1e9f);
+      for (int j = 0; j < n; ++j)
+        if (a.r[j] > -1e8f)
+          e.l[n - 1 - j] = -a.r[j], e.r[n - 1 - j] = -a.l[j];
+      return cache.emplace(make_tuple(kind, cnt, true), std::move(e)).first->second;
+    }
     const auto &v = all[kind];
     auto &seq = chain[kind];
     if (int(seq.size()) < cnt)
@@ -71,60 +82,88 @@ struct Floor {
     for (int k = 0; k < have; ++k)
       if (seq[k].x < reach || seq[k].x > last - reach)
         stamp(seq[k], e);
-    return cache.emplace(make_pair(kind, cnt), std::move(e)).first->second;
+    return cache.emplace(make_tuple(kind, cnt, false), std::move(e)).first->second;
   }
-  vector<float> front;
-  vector<double> cuts;
-  double place(const vector<FloorBlock> &plan, vector<FloorSpot> *spots) {
-    front.assign(rows, 0.f);
-    cuts.assign({0., width});
-    for (auto &b : plan) {
-      const double h = all[b.kind].h;
-      const FloorEdge &e = edge(b.kind, b.cnt);
-      const int n = e.l.size();
-      double rank = inf, rank2 = inf;
-      FloorSpot at{}, at2{};
-      auto test = [&](double y) {
-        if (y < -1e-9 || y + h > width + 1e-9)
-          return;
-        const int from = clamp(int(lround(y / step)), 0, max(0, rows - n));
-        const int m = min(n, rows - from);
-        const float *f = front.data() + from, *l = e.l.data();
-        float x = -1e9f, sum = 0, own = 0;
-        for (int j = 0; j < m; ++j) {
-          const float left = l[j] < 1e8f ? l[j] : 0.f;
-          x = max(x, f[j] - left);
-          sum += f[j], own += left;
-        }
-        // Cloth lost behind the block counts twice.
-        double cost = 2 * (x + own / m) - sum / m;
-        if (cost < rank - 1e-6)
-          rank2 = rank, at2 = at, rank = cost, at = {y, x};
-        else if (cost < rank2 && abs(y - at.y) > 1)
-          rank2 = cost, at2 = {y, x};
-      };
-      for (double c : cuts)
-        test(c), test(c - h);
-      if (rank >= inf)
+  // Front after each block. A move only changes the plan from its first touched block on.
+  struct State {
+    vector<float> front;
+    vector<double> cuts;
+  };
+  vector<State> kept, made;
+  void put(const FloorBlock &b, const State &before, State &after, FloorSpot &spot, bool &fits) {
+    after = before;
+    auto &front = after.front;
+    auto &cuts = after.cuts;
+    const double h = all[b.kind].h;
+    const FloorEdge &e = edge(b.kind, b.cnt, b.turn);
+    const int n = e.l.size();
+    double rank = inf, rank2 = inf;
+    FloorSpot at{}, at2{};
+    auto test = [&](double y) {
+      if (y < -1e-9 || y + h > width + 1e-9)
+        return;
+      const int from = clamp(int(lround(y / step)), 0, max(0, rows - n));
+      const int m = min(n, rows - from);
+      const float *f = front.data() + from, *l = e.l.data();
+      float x = -1e9f, sum = 0, own = 0;
+      for (int j = 0; j < m; ++j) {
+        const float left = l[j] < 1e8f ? l[j] : 0.f;
+        x = max(x, f[j] - left);
+        sum += f[j], own += left;
+      }
+      // Cloth lost behind the block counts twice.
+      double cost = 2 * (x + own / m) - sum / m;
+      if (cost < rank - 1e-6)
+        rank2 = rank, at2 = at, rank = cost, at = {y, x};
+      else if (cost < rank2 && abs(y - at.y) > 1)
+        rank2 = cost, at2 = {y, x};
+    };
+    for (double c : cuts)
+      test(c), test(c - h);
+    fits = rank < inf;
+    if (!fits)
+      return;
+    if (b.second && rank2 < inf)
+      at = at2;
+    spot = at;
+    const int from = clamp(int(lround(at.y / step)), 0, max(0, rows - n));
+    for (int j = 0; j < min(n, rows - from); ++j)
+      if (e.r[j] > -1e8f)
+        front[from + j] = max(front[from + j], float(at.x) + e.r[j]);
+    cuts.erase(remove_if(cuts.begin(), cuts.end(), [&](double c) { return c > at.y - 1 && c < at.y + h + 1 && c > 1 && c < width - 1; }), cuts.end());
+    if (at.y > 1)
+      cuts.push_back(at.y);
+    if (at.y + h < width - 1)
+      cuts.push_back(at.y + h);
+  }
+  // Rate a plan that equals the committed one before block `first`.
+  double place(const vector<FloorBlock> &plan, vector<FloorSpot> *spots, int first = 0) {
+    const int n = plan.size();
+    if (int(made.size()) < n + 1)
+      made.resize(n + 1);
+    if (!first) {
+      made[0].front.assign(rows, 0.f);
+      made[0].cuts.assign({0., width});
+    }
+    for (int i = first; i < n; ++i) {
+      FloorSpot at;
+      bool fits;
+      put(plan[i], i == first && first ? kept[i] : made[i], made[i + 1], at, fits);
+      if (!fits)
         return inf;
-      if (b.second && rank2 < inf)
-        at = at2;
       if (spots)
         spots->push_back(at);
-      const int from = clamp(int(lround(at.y / step)), 0, max(0, rows - n));
-      for (int j = 0; j < min(n, rows - from); ++j)
-        if (e.r[j] > -1e8f)
-          front[from + j] = max(front[from + j], float(at.x) + e.r[j]);
-      cuts.erase(remove_if(cuts.begin(), cuts.end(), [&](double c) { return c > at.y - 1 && c < at.y + h + 1 && c > 1 && c < width - 1; }), cuts.end());
-      if (at.y > 1)
-        cuts.push_back(at.y);
-      if (at.y + h < width - 1)
-        cuts.push_back(at.y + h);
     }
     double mean = 0, top = 0;
-    for (float x : front)
+    for (float x : (first < n ? made : kept)[n].front)
       mean += x / rows, top = max(top, double(x));
     return mean + .6 * (top - mean); // small pieces fill only part of a stepped end
+  }
+  void commit(int size, int first = 0) {
+    if (int(kept.size()) < size + 1)
+      kept.resize(size + 1);
+    for (int i = first ? first + 1 : 0; i <= size; ++i)
+      swap(kept[i], made[i]);
   }
 };
 
@@ -204,32 +243,51 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
     cerr << "seeds " << ready.size() << " best " << ready[0].first << "\n";
   if (ready.size() > 5)
     ready.resize(5);
-  const int restarts = 8;
-  vector<FloorPlan> keep;
-  for (int r = 0; r < restarts && !expired(); ++r) {
-    out.clear();
-    vector<FloorBlock> cur;
-    const bool warmStart = r < int(ready.size());
-    if (warmStart)
-      cur = ready[r].second;
+  // Anneal several plans side by side and drop the worst half three times. The cooling
+  // goes on, so nearly half of the time belongs to the two best plans.
+  struct Chain {
+    vector<FloorBlock> cur, top;
+    double e, best;
+    bool warm;
+    vector<FloorPlan> seen;
+  };
+  vector<Chain> chains;
+  for (int r = 0; r < 8; ++r) {
+    Chain c;
+    c.warm = r < int(ready.size());
+    if (c.warm)
+      c.cur = ready[r].second;
     else {
       for (int i : use)
-        cur.push_back({draw(i), demand[i]});
-      shuffle(cur.begin(), cur.end(), rng);
+        c.cur.push_back({draw(i), demand[i]});
+      shuffle(c.cur.begin(), c.cur.end(), rng);
     }
-    double e = f.place(cur, nullptr) + 3 * cur.size(), best = e;
-    vector<FloorBlock> top = cur;
-    const double from = spent(), until = seconds * (r + 1) / restarts;
-    for (;;) {
-      double part = (spent() - from) / max(1e-3, until - from);
-      if (part >= 1 || expired())
-        break;
-      for (int inner = 0; inner < 60; ++inner) {
-        const double temp = warmStart ? 30 * pow(.037, part) : 90 * pow(.012, part);
-        auto q = cur;
-        int a = rng() % q.size(), op = rng() % 100;
+    c.top = c.cur;
+    c.e = c.best = f.place(c.cur, nullptr) + 3 * c.cur.size();
+    chains.push_back(std::move(c));
+  }
+  const double from = spent(), length = max(1e-3, seconds - from);
+  for (;;) {
+    const double part = (spent() - from) / length;
+    if (part >= 1 || expired())
+      break;
+    const size_t live = part < .25 ? 8 : part < .5 ? 4 : part < .75 ? 2 : 1;
+    if (live < chains.size()) {
+      stable_sort(chains.begin(), chains.end(), [](auto &a, auto &b) { return a.best < b.best; });
+      for (size_t j = live; j < chains.size(); ++j)
+        out.insert(out.end(), chains[j].seen.begin(), chains[j].seen.end());
+      chains.resize(live);
+    }
+    for (auto &c : chains) {
+      const double temp = c.warm ? 30 * pow(.037, part) : 90 * pow(.012, part);
+      f.place(c.cur, nullptr);
+      f.commit(c.cur.size());
+      for (int inner = 0; inner < 400; ++inner) {
+        auto q = c.cur;
+        const int size = q.size();
+        int a = rng() % size, op = rng() % 100, first = a;
         const int id = all[q[a].kind].id;
-        if (op < 30) {
+        if (op < 27) {
           // Another lane kind, often of nearly the same height.
           if (rng() % 2) {
             auto &m = menu[id];
@@ -237,25 +295,34 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
             q[a].kind = m[clamp(at + int(rng() % 9) - 4, 0, int(m.size()) - 1)];
           } else
             q[a].kind = draw(id);
-        } else if (op < 52)
-          swap(q[a], q[rng() % q.size()]);
-        else if (op < 62) {
+        } else if (op < 35)
+          q[a].turn = !q[a].turn;
+        else if (op < 54) {
+          int b = rng() % size;
+          swap(q[a], q[b]);
+          first = min(a, b);
+        } else if (op < 63) {
           auto b = q[a];
           q.erase(q.begin() + a);
-          q.insert(q.begin() + rng() % (q.size() + 1), b);
+          int to = rng() % (q.size() + 1);
+          q.insert(q.begin() + to, b);
+          first = min(a, to);
         } else if (op < 72) {
           if (q[a].cnt < 4 || q.size() > 3 * use.size() + 4)
             continue;
-          FloorBlock b{rng() % 2 ? q[a].kind : draw(id), 1 + int(rng() % (q[a].cnt - 1))};
+          FloorBlock b{rng() % 2 ? q[a].kind : draw(id), 1 + int(rng() % (q[a].cnt - 1)), false, rng() % 2 == 0};
           q[a].cnt -= b.cnt;
-          q.insert(q.begin() + rng() % (q.size() + 1), b);
+          int to = rng() % (q.size() + 1);
+          q.insert(q.begin() + to, b);
+          first = min(a, to);
         } else if (op < 97) {
           int b = -1, seen = 0;
-          for (int j = 0; j < int(q.size()); ++j)
+          for (int j = 0; j < size; ++j)
             if (j != a && all[q[j].kind].id == id && rng() % ++seen == 0)
               b = j;
           if (b < 0)
             continue;
+          first = min(a, b);
           if (op < 78) {
             q[b].cnt += q[a].cnt;
             q.erase(q.begin() + a);
@@ -267,28 +334,31 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
           }
         } else
           q[a].second = !q[a].second;
-        double c = f.place(q, nullptr) + 3 * q.size();
+        double e = f.place(q, nullptr, first) + 3 * q.size();
         ++evals;
-        if (c < e || uni() < exp((e - c) / temp)) {
-          e = c;
-          cur = std::move(q);
-          if (e < best - 1e-9) {
-            best = e, top = cur;
-            if ((part > .5 || warmStart) && best < 1.09 * L)
-              out.push_back({best, top});
+        if (e < c.e || uni() < exp((c.e - e) / temp)) {
+          f.commit(q.size(), first);
+          c.e = e;
+          c.cur = std::move(q);
+          if (e < c.best - 1e-9) {
+            c.best = e, c.top = c.cur;
+            if ((part > .5 || c.warm) && e < 1.09 * L)
+              c.seen.push_back({e, c.top});
           }
         }
       }
     }
-    // A few different plans per start, the drafts depend on more than the plan length.
-    double lastCost = -inf;
-    int kept = 0;
-    for (size_t j = out.size(); j-- > 0 && kept < 7;)
-      if (out[j].cost > lastCost + 4)
-        lastCost = out[j].cost, keep.push_back(out[j]), ++kept;
-    if (debug)
-      cerr << "floor " << r << " best " << best << " blocks " << top.size() << " evals " << evals << "\n";
   }
+  for (auto &c : chains)
+    out.insert(out.end(), c.seen.begin(), c.seen.end());
+  // A few different plans per level, the drafts depend on more than the plan length.
+  vector<FloorPlan> keep;
+  stable_sort(out.begin(), out.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
+  for (auto &p : out)
+    if (keep.empty() || p.cost > keep.back().cost + .8)
+      keep.push_back(std::move(p));
+  if (debug)
+    cerr << "floor best " << (keep.empty() ? 0 : keep[0].cost) << " evals " << evals << "\n";
   stable_sort(keep.begin(), keep.end(), [](auto &a, auto &b) { return a.cost < b.cost; });
   if (keep.size() > 120)
     keep.resize(120);
@@ -297,20 +367,14 @@ vector<FloorPlan> floorPlans(const vector<LaneKind> &all, const vector<int> &dem
 
 // Every block becomes a section of its own with an empty lane below it, so the regular
 // builder pushes the blocks against the true front one after the other.
-LanePlan floorDraft(const vector<LaneKind> &all, const FloorPlan &p) {
+TunePlan floorDraft(const vector<LaneKind> &all, const FloorPlan &p) {
   Floor f(*this, all);
   vector<FloorSpot> spots;
   f.place(p.blocks, &spots);
-  LanePlan plan;
+  TunePlan plan;
   for (size_t j = 0; j < p.blocks.size(); ++j) {
-    const auto &v = all[p.blocks[j].kind];
-    LaneRun low, lane;
-    low.h = spots[j].y;
-    low.fix = true;
-    lane.h = v.h;
-    lane.cnt = p.blocks[j].cnt;
-    lane.seq = laneSequence(v, (lane.cnt + 6) * 1.3 / v.rate + 2 * max(v.bx, v.by) + 400);
-    plan.push_back({low, lane});
+    const auto &b = p.blocks[j];
+    plan.push_back({{-1, 0, false, true, spots[j].y}, {b.kind, b.cnt, b.turn, false, double(all[b.kind].h)}});
   }
   return plan;
 }

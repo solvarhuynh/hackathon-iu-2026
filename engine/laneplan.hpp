@@ -98,8 +98,8 @@ vector<LaneKind> laneKinds(int id, double degrees) const {
         continue;
       previous = u;
       v.u = u;
-      double up = inf, dn = inf, two = inf;
-      int ui = 0, di = 0, ti = 0;
+      double up = inf, dn = inf, two = inf, other = inf;
+      int ui = 0, di = 0, ti = 0, oi = 0;
       for (int s = 0; s < u; ++s) {
         double a = wrapped(NP, off, u, s), b = wrapped(PN, off, u, s);
         if (a < up)
@@ -108,7 +108,16 @@ vector<LaneKind> laneKinds(int id, double degrees) const {
           dn = b, di = s;
         if (max(a, 0.) < two)
           two = max(a, 0.), ti = s;
+        if (max(b, 0.) < other)
+          other = max(b, 0.), oi = s;
       }
+      // An even number of rows can also start with the turned piece. The lattice inside is
+      // the same, but the outer edges are other sides of the piece and often much flatter.
+      auto flipped = [&](int i, double y1) {
+        LaneKind o = v;
+        o.a += pi, o.inset = -v.inset, o.i = i, o.y1 = y1;
+        return o;
+      };
       v.i = v.vx = 0;
       v.y1 = v.per = 0;
       v.r = 1;
@@ -117,6 +126,7 @@ vector<LaneKind> laneKinds(int id, double degrees) const {
       v.y1 = two;
       v.r = 2;
       put(v, f.w + two, 2 / (u * cell));
+      put(flipped(oi, other), f.w + other, 2 / (u * cell));
       if (up < 0 || dn < 0 || up >= inf || dn >= inf)
         continue;
       int vx = (ui + di) % u;
@@ -133,6 +143,8 @@ vector<LaneKind> laneKinds(int id, double degrees) const {
           break;
         put(v, total, v.r / (u * cell));
       }
+      for (v.r = 2; dn < up && f.w + (v.r / 2 - 1) * h + dn <= width; v.r += 2)
+        put(flipped(di, dn), f.w + (v.r / 2 - 1) * h + dn, v.r / (u * cell));
     }
   }
   L = oldL;
@@ -263,7 +275,7 @@ struct Section {
   double length;
 };
 struct Proposal {
-  double cost;
+  double cost, reuse;
   vector<Section> parts;
 };
 
@@ -633,7 +645,7 @@ vector<Proposal> laneProposals(const vector<Stack> &stacks, const vector<int> &u
       parts[j].length = length[j];
     }
     if (left < .2 * area)
-      out.push_back({cost + 14. * ids.size(), std::move(parts)});
+      out.push_back({cost + 14. * ids.size(), reuse, std::move(parts)});
     return cost;
   };
   auto late = [&] {

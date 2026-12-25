@@ -1,6 +1,6 @@
 # Nhật ký thí nghiệm SeamNest
 
-Cập nhật 24/12/2026. Tệp này dành cho nhóm đọc.
+Cập nhật 25/12/2026. Tệp này dành cho nhóm đọc.
 
 Danh mục mọi thư mục và tệp thí nghiệm, kèm việc giữ hay xóa: `local/research/MANIFEST.md`.
 
@@ -16,36 +16,66 @@ Danh mục mọi thư mục và tệp thí nghiệm, kèm việc giữ hay xóa:
 
 ## Phần 1. Các thí nghiệm làm tăng %
 
-### 1.1. Đường đi từ 73% lên 84,68%
+### 1.1. Đường đi từ 73% lên 86,37%
 
-| # | Thay đổi | Thời gian/tấm | Bộ | Dùng vải | WA (m²) | So với dòng trước |
-|---:|---|---:|---:|---:|---:|---:|
-| 0 | Hộp bao (mốc đơn giản nhất) | | 2.802 | 60,20% | 716,47 | |
-| 1 | [Bản đầu](models/benchmarks/baseline.csv), xếp theo biên dạng thật | | 3.377 | 73,08% | 484,59 | +575 bộ |
-| 2 | [Bản trước khi căn dải](models/benchmarks/previous.csv) | | 3.662 | 79,06% | 377,01 | +285 |
-| 3 | [Căn dải theo biên cong, đổi thứ tự](models/benchmarks/before-compaction.csv) | 15 s | 3.732 | 80,71% | 347,30 | +70 |
-| 4 | [Nén và xoay đồng thời](models/benchmarks/before-beam.csv) (chế độ 20) | 15 s | 3.769 | 81,42% | 334,42 | +37 |
-| 5 | Giữ nhiều phương án, beam search (chế độ 21) | 15 s | 3.778 | 81,71% | 329,31 | +9 |
-| 6 | [Cho phép nháp dài hơn tấm 15% thay vì 5%](models/benchmarks/evaluation.csv) | 15 s | 3.787 | 81,88% | 326,18 | +9 |
-| 7 | [Nén hai chiều](models/benchmarks/biaxial.csv) (chế độ 23) | 15 s | 3.793 | 82,04% | 323,33 | +6 |
-| 8 | [Thêm một lượt beam 4 nhánh](models/benchmarks/extra-beam.csv) | 15 s | 3.797 | 82,12% | 321,82 | +4 |
-| 9 | [Xếp hạng bản nháp nên nén](models/benchmarks/ranked.csv) (chế độ 31) | 15 s | 3.801 | 82,20% | 320,41 | +4 |
-| 10 | [Dời mảnh bị kẹt rồi xếp lại](models/benchmarks/relocate-90.csv) (chế độ 32) | 90 s | 3.838 | 83,01% | 305,91 | +37 |
-| 11 | [Xếp lệch cột](models/benchmarks/columns-90.csv) (chế độ 33) | 90 s | 3.846 | 83,19% | 302,65 | +8 |
-| 12 | [Xen kẽ hai loại mảnh](models/benchmarks/mixed-90.csv) (chế độ 34) | 90 s | 3.856 | 83,40% | 298,80 | +10 |
-| 13 | [Tự tìm thứ tự cột](models/benchmarks/mixed-110.csv) | 110 s | 3.859 | 83,45% | 297,82 | +3 |
-| 14 | [ALNS](models/benchmarks/alns-110.csv) (chế độ 35) | 110 s | 3.869 | 83,65% | 294,30 | +10 |
-| 15 | [Lịch thích nghi](models/benchmarks/adaptive-110.csv) | 110 s | 3.873 | 83,73% | 292,91 | +4 |
-| 16 | [Thử thêm hai độ rộng dải](models/benchmarks/grid-110.csv) | 110 s | 3.876 | 83,80% | 291,58 | +3 |
-| **17** | **Ghép làn chạy song song (chế độ 40)** | 110 s | **3.922** | **84,68%** | **275,69** | **+46** |
+| # | Ngày | Người làm | Thay đổi | Thời gian/tấm | Bộ | Dùng vải | WA (m²) | So với dòng trước |
+|---:|---|---|---|---:|---:|---:|---:|---:|
+| 0 | 16/12 | Khang | Hộp bao (mốc đơn giản nhất) | | 2.802 | 60,20% | 716,46 | |
+| 1 | 16/12 | Khang | [Bản đầu](models/benchmarks/baseline.csv), xếp theo biên dạng thật | | 3.377 | 73,08% | 484,59 | +575 bộ |
+| 2 | 16/12 | Khang | [Bản trước khi căn dải](models/benchmarks/previous.csv) | | 3.662 | 79,06% | 377,01 | +285 |
+| 3 | 16/12 | Khang | [Căn dải theo biên cong, đổi thứ tự](models/benchmarks/before-compaction.csv) | 15 s | 3.732 | 80,71% | 347,30 | +70 |
+| 4 | 16/12 | Khang | [Nén và xoay đồng thời](models/benchmarks/before-beam.csv) (chế độ 20) | 15 s | 3.769 | 81,42% | 334,42 | +37 |
+| 5 | 16/12 | Khang | Giữ nhiều phương án, beam search (chế độ 21) | 15 s | 3.778 | 81,71% | 329,31 | +9 |
+| 6 | 17/12 | Khang | [Cho phép nháp dài hơn tấm 15% thay vì 5%](models/benchmarks/evaluation.csv) | 15 s | 3.787 | 81,88% | 326,18 | +9 |
+| 7 | 17/12 | Khang | [Nén hai chiều](models/benchmarks/biaxial.csv) (chế độ 23) | 15 s | 3.793 | 82,04% | 323,33 | +6 |
+| 8 | 17/12 | Khang | [Thêm một lượt beam 4 nhánh](models/benchmarks/extra-beam.csv) | 15 s | 3.797 | 82,12% | 321,82 | +4 |
+| 9 | 17/12 | Khang | [Xếp hạng bản nháp nên nén](models/benchmarks/ranked.csv) (chế độ 31) | 15 s | 3.801 | 82,20% | 320,41 | +4 |
+| 10 | 17/12 | Khang | [Dời mảnh bị kẹt rồi xếp lại](models/benchmarks/relocate-90.csv) (chế độ 32) | 90 s | 3.838 | 83,01% | 305,91 | +37 |
+| 11 | 17/12 | Khang | [Xếp lệch cột](models/benchmarks/columns-90.csv) (chế độ 33) | 90 s | 3.846 | 83,19% | 302,65 | +8 |
+| 12 | 17/12 | Khang | [Xen kẽ hai loại mảnh](models/benchmarks/mixed-90.csv) (chế độ 34) | 90 s | 3.856 | 83,40% | 298,80 | +10 |
+| 13 | 17/12 | Khang | [Tự tìm thứ tự cột](models/benchmarks/mixed-110.csv) | 110 s | 3.859 | 83,45% | 297,82 | +3 |
+| 14 | 18/12 | Khang | [ALNS](models/benchmarks/alns-110.csv) (chế độ 35) | 110 s | 3.869 | 83,65% | 294,30 | +10 |
+| 15 | 18/12 | Khang | [Lịch thích nghi](models/benchmarks/adaptive-110.csv) | 110 s | 3.873 | 83,73% | 292,91 | +4 |
+| 16 | 18/12 | Khang | [Thử thêm hai độ rộng dải](models/benchmarks/grid-110.csv) | 110 s | 3.876 | 83,80% | 291,58 | +3 |
+| 17 | 23/12 | Nghĩa | Ghép làn chạy song song (chế độ 40), máy nhà | 110 s | 3.922 | 84,68% | 275,69 | +46 |
+| 17b | 24/12 | Nghĩa | Cùng mã với dòng 17, đo trên Modal 4 nhân | 110 s | 3.927 | 84,77% | 274,08 | +5, do đổi máy |
+| 18 | 24/12 | Khang | [Ghép làn v2: lập kế hoạch bằng C++, 360 góc, một đến bốn đoạn](local/research/results/lan-v2/holdout-200.csv) | 110 s | 3.955 | 85,32% | 264,22 | +28 |
+| 19 | 24/12 | Khang | [Khóa nhịp hai hàng, Newton, mặt bằng tự do](docs/GHEP-LAN.md) (v3 và v4) | 116 s | 3.980 | 85,88% | 254,09 | +25 |
+| 20 | 24/12 | Nghĩa | [Khớp đầu làn ở mối nối](local/research/results/2026-12-24-khop-moi-noi/holdout-200.csv) | 116 s | 3.985 | 86,04% | 251,35 | +5 |
+| 21 | 25/12 | Nghĩa | [Thêm kiểu mép cho làn có số hàng chẵn](local/research/results/2026-12-25-mep-lan/holdout-200.csv) | 116 s | 3.996 | 86,27% | 247,08 | +11 |
+| **22** | 25/12 | Nghĩa | [**Sửa cục bộ bản nháp**](local/research/results/2026-12-25-sua-cuc-bo/holdout-200.csv) | 116 s | **4.001** | **86,37%** | **245,38** | **+5** |
+
+Khang là ngkhang310 và nguyenkhang310 trên Git, Nghĩa là solvarhuynh, Hoàng là Le Minh Hoang. Ngày lấy từ tài liệu của lần đo. Lần nào tài liệu không ghi ngày thì lấy ngày commit. Dòng 20, 21 và 22 chưa commit nên lấy ngày trong thư mục kết quả.
+
+Từ dòng 17b trở đi đều đo trên Modal, mỗi tấm 4 nhân. Dòng 19 và 20 chạy cạnh nhau trong cùng một lượt. Trước đó nhóm ghi 85,77% cho dòng 19, vì khi ấy chỉ ghép được 99 tấm đo bằng v3 với 101 tấm đo bằng v4.
 
 Dòng 9 sang dòng 10 đổi cả thuật toán lẫn ngân sách, từ 15 lên 90 giây. Cùng 15 giây, dời mảnh đạt 3.817 bộ, tức 82,53%.
 
 Chế độ Cân bằng 15 giây trên web được tinh chỉnh riêng, đạt [3.833 bộ, 82,98%](models/benchmarks/balanced-15.csv).
 
+**Kiểm lại dòng 21, ngày 25/12/2026.** Tính lại từ CSV gốc: 3.996 bộ, 86,2734%, 200 sơ đồ hợp lệ, khe nhỏ nhất 1,01 mm. Sau đó dựng mã hiện tại trên máy nhà và giải ba tấm mà chỉ bản mới nhất đạt được, chạy ba tấm cùng lúc:
+
+| Tấm | Mốc cần đạt | Kết quả | Thời gian |
+|---|---:|---:|---:|
+| `set_000682` | 13 | 13 | 27 s |
+| `set_000277` | 23 | 23 | 71 s |
+| `set_000708` | 11 | 10, chạy bốn lần đều vậy | 116 s |
+
+Trên Modal, tấm 708 chỉ tìm ra bộ thứ 11 ở giây 92 trên 116. Máy chậm hơn thì dễ hụt những tấm như vậy, nên các mốc này là số đo trên Modal với 4 nhân mỗi tấm, không phải mức bảo đảm trên mọi máy.
+
+**Kiểm lại dòng 22 trên máy nhà, ngày 25/12/2026.** Giải lại sáu tấm kiểm chứng mà bản này tăng một bộ trên Modal, chạy ba tấm cùng lúc: 3 trên 6 tấm đạt lại số bộ mới (468, 143, 584), ba tấm còn lại (125, 262, 251) dừng ở số cũ. Các bộ thêm được đều tìm thấy muộn, từ giây 57 đến 102. Sơ đồ nào cũng hợp lệ và xong trong 115,4 giây.
+
+**Muốn có 86,37% phải bật ghép làn.** `npm run demo` tự bật. `npm run solve` thì **không**: thiếu các cờ dưới đây, nó chạy chế độ Chuyên sâu 45 giây và không ghép làn.
+
+```sh
+SEAMNEST_LANES=auto SEAMNEST_ALNS=1 SEAMNEST_MIXED=1 SEAMNEST_SPAN=1 SEAMNEST_ADAPTIVE=1 SEAMNEST_GRID_RETRY=1 npm run --silent solve -- <tệp>.json --quality auto --seconds 116 -o .cache/output.json
+```
+
+Chế độ Cân bằng 15 giây trên web đạt 82,98%.
+
 ### 1.2. Ghép làn, bước tăng lớn nhất gần đây
 
-**Trạng thái:** mã sạch nằm trong `local/research/port/`, **chưa vào mã chính của repo**. Repo hiện vẫn là bản 83,80%.
+**Trạng thái:** đã vào mã chính trên nhánh `research/alns-iu`. Mục này ghi lần đo của bản đầu (v1). Các bản sau nằm ở mục 1.4 và [docs/GHEP-LAN.md](docs/GHEP-LAN.md).
 
 | Nhóm | Bản cũ (M1) | Ghép làn (máy này) | Tăng / giữ / giảm |
 |---|---:|---:|---:|
@@ -71,6 +101,24 @@ Chế độ Cân bằng 15 giây trên web được tinh chỉnh riêng, đạt 
 | **200 tấm** | **3.859 bộ** | **3.922 bộ** | **+63 bộ** |
 
 Lịch cũ trên máy này đạt 2.913 bộ, ít hơn 2.922 bộ đo trên M1. Lý do: 15 tấm lệch một bộ so với M1, 12 tấm giảm và 3 tấm tăng. Điều này cho thấy **kết quả dao động theo máy và tải**, khoảng vài bộ trên 152 tấm. Tấm duy nhất mà ghép làn kém lịch cũ là `set_000062` (30 → 29). Lượt đối chứng 152 tấm chạy 8 tệp song song và không có tiến trình làn, còn lượt ghép làn chạy 4 tệp × 3 tiến trình. Kết quả: `local/research/results/base-152.jsonl`.
+
+**1.000 tấm công khai với bản mới nhất (25/12/2026):**
+
+Bản sửa cục bộ đạt **20.045 bộ, 86,44%**, WA 1.220,37 m². Cả 1.000 tấm đều đo mới trên Modal, mỗi tấm 4 nhân và 116 giây. Mọi sơ đồ hợp lệ, khe nhỏ nhất 1,010 mm, lâu nhất 115,75 giây.
+
+| Nhóm | Thêm kiểu mép | Sửa cục bộ | Tăng / giữ / giảm |
+|---|---:|---:|---:|
+| 200 tấm kiểm chứng | 3.996 bộ, 86,27% | 4.001 bộ, 86,37% | 6 / 193 / 1 |
+| 800 tấm huấn luyện | 16.000 bộ, 86,21% | 16.044 bộ, 86,46% | 53 / 738 / 9 |
+| **1.000 tấm** | **19.996 bộ, 86,22%** | **20.045 bộ, 86,44%** | **59 / 931 / 10** |
+
+Nhóm chỉnh thuật toán trên một phần của 800 tấm huấn luyện, nên mức tăng ở nhóm đó có thể hơi đẹp hơn thực tế. Kết quả từng tấm: [eval-1000.csv](local/research/results/2026-12-25-sua-cuc-bo/eval-1000.csv).
+
+**1.000 tấm với bản thêm kiểu mép làn (25/12/2026):**
+
+Bản này đạt **19.996 bộ, 86,22%**, WA 1.239,84 m². So với lần chạy ngày 24/12 bên dưới: thêm 299 bộ, 297 tấm tăng, 703 tấm giữ, 0 tấm giảm. 800 tấm huấn luyện đạt 86,21%, 200 tấm kiểm chứng đạt 86,27%.
+
+Lần này đo mới 849 tấm trên Modal. 151 tấm còn lại giữ số cũ, vì bộ kế tiếp cần trên 92% vải. Trong 31 tấm cùng nhóm đã đo lại, không tấm nào đổi. Cột `nguon` trong [eval-1000.csv](local/research/results/2026-12-25-mep-lan/eval-1000.csv) ghi rõ từng tấm.
 
 **Chạy đủ 1.000 tấm công khai trên Modal (24/12/2026):**
 
@@ -105,6 +153,39 @@ Chạy một job duy nhất: 100 máy CPU, mỗi tấm 4 lõi (không dùng GPU 
 | Đặt trước mảnh có khung bao lớn (`SPAN`) | `set_000249` từ 14 lên 15 bộ |
 | Đưa beam 4 nhánh lên trước lượt dời mảnh | Giữ lại một bộ ở `set_000640` |
 | Nhân độ rộng dải với 1,05 trên 19 tấm khó | `679` từ 8 lên 9, `446` từ 13 lên 14. Ghép làn sau này cũng đạt cả hai |
+
+### 1.4. Từ 84,77% lên 86,37%: các bản ghép làn sau
+
+| Bản | Ý chính | Bằng chứng |
+|---|---|---|
+| v2 | Lập kế hoạch bằng C++ với 360 góc. Phạt đầu làn 25% đến 40% thay cho 70% | 28 tăng, 0 giảm trên 200 tấm |
+| v3 | Giãn nhẹ một hàng để hai hàng khác loại cùng nhịp. Gỡ chồng lấn bằng Newton | 11 tăng, 1 giảm trên 99 tấm |
+| v4 | Làn đặt ở bất kỳ đâu trên tấm, không cần chia đoạn hết khổ | 11 tăng, 0 giảm trên 101 tấm, gồm cả thay đổi của v3 |
+| Khớp đầu làn | Chấm khoảng 100.000 cách ghép mỗi giây bằng đường viền hai đầu làn, rồi mới dựng nháp | 14 tăng, 2 giảm trên 86 tấm huấn luyện chưa dùng để chỉnh. 6 tăng, 1 giảm trên 200 tấm kiểm chứng |
+| Thêm kiểu mép | Làn có số hàng chẵn được thử cả hai cách chọn hàng ngoài cùng. Trước đây một nửa số làn này bị bỏ sót | 12 tăng, 3 giảm trên cùng 86 tấm huấn luyện. 12 tăng, 1 giảm trên 200 tấm kiểm chứng |
+| Sửa cục bộ | Lấy một nhóm nhỏ mảnh ra khỏi bản nháp rồi xếp lại, hàng nghìn lần. Mười bản nháp cùng chạy đua, bản nào ngắn nhanh hơn được thêm thời gian | 59 tăng, 10 giảm trên 1.000 tấm. Trong đó 200 tấm kiểm chứng có 6 tăng, 1 giảm |
+
+Chi tiết từng thay đổi và cách đo: [docs/GHEP-LAN.md](docs/GHEP-LAN.md).
+
+### 1.5. Nhánh riêng của Hoàng: vải một chiều (25/12/2026)
+
+Nhánh `origin/option-1-mot-chieu`, commit `fb0d482`. Vải nhung hay vải in hình không được xoay mảnh, nên mọi mảnh giữ ở 0°. Luật xếp khác, vì vậy số ở đây **không so được** với các mốc ở bảng 1.1 và chưa gộp vào mã chính.
+
+| Bản | Thời gian/tấm | 200 tấm | Bộ (200 tấm) | 1.000 tấm |
+|---|---:|---:|---:|---:|
+| Bản đầu | 298 s | 71,49% | 3.323 | 71,20% |
+| Thêm bước tách chồng, chỉ dời không xoay | 90 s | 75,51% | 3.508 | 75,45% |
+| **Hai kiểu cột so le chạy luân phiên** | 285 s | **75,98%** | **3.530** | **75,88%** |
+
+Hoàng cũng đã thử nhưng không giúp nhiều: tăng thời gian từ 90 lên 285 giây với cùng mã (thêm 12 bộ), xếp từ hai đầu tấm vào giữa (0 bộ trên 18 tấm khó), trộn hai loại rập lớn (1 bộ trên 18 tấm khó), quét vị trí bằng GPU (cùng số bộ, chậm hơn).
+
+### 1.6. Trang tiến trình
+
+<https://seamnest-timeline.vercel.app> vẽ lại sơ đồ của bộ giải sau từng cải tiến. Mỗi khi có thí nghiệm làm tăng %:
+
+1. Thêm một dòng vào bảng 1.1, đủ ngày và người làm. Kéo mã của ai về thì ghi tên người đó và ngày của họ.
+2. Thêm một mục vào `STEPS` và khối mới vào `NODES` trong [timeline/src/data.ts](timeline/src/data.ts).
+3. Trong thư mục `timeline/`, chạy `npm run deploy`. Lệnh này tính lại mọi con số từ CSV gốc, lệch thì dừng. Vercel chỉ nhận khi commit mới nhất là của người trong team Vercel (solvarhuynh).
 
 ---
 
@@ -160,7 +241,67 @@ Chạy một job duy nhất: 100 máy CPU, mỗi tấm 4 lõi (không dùng GPU 
 | Xếp ô k bộ bằng Sparrow rồi lặp | 3 lượt | Kém 3,7 đến 4,9 điểm. Mẫu quá ít để kết luận |
 | PackingSolver | 1 tấm | Cần 6.524 mm. Mẫu quá ít để kết luận |
 
-### 2.5. Chưa thử
+### 2.5. Không tăng: ghép làn, đợt khớp đầu làn
+
+Đo trên tấm huấn luyện, mỗi tấm ba lượt, mỗi lượt một nhân 40 giây.
+
+| Thử | Kết quả |
+|---|---|
+| Dựng nháp rộng hơn khổ vải 8, 16, 28 mm rồi nén lại | 4, 1 và 0 lượt trên 29. Cách cũ được 3 đến 4 |
+| Mỗi loại rập một khối chiếm hết khổ vải | Riêng các khối đã cần khoảng 6.000 mm |
+| Chia tới năm đoạn | 84 lượt trên 258, so với 89 |
+| Chấm 30 thay đổi mỗi bước | 56 lượt, so với 61 đến 66 khi chấm tám |
+| Chỉ sửa bản nháp đã rất ngắn | 55 đến 58 lượt, so với 61 đến 66 |
+| Chuyển nhân cho các làn từ giây thứ 20 | 1.734 bộ, so với 1.736 trên 86 tấm |
+| Dùng 8 hoặc 15 tiến trình ghép làn trên 8 nhân, thay cho 3 trên 4 nhân | 1.736 và 1.737 bộ, so với 1.736 trên 86 tấm |
+
+### 2.6. Không tăng: ghép làn, đợt thêm kiểu mép
+
+Chiều dài là mức thay đổi trung bình so với cách cũ, số dương là dài hơn, tức là kém hơn.
+
+| Thử | Kết quả |
+|---|---|
+| Tháo một vùng bản nháp rồi lấp lại | −9 mm sau 12 giây, không đáng thời gian |
+| Cắt làn ở cả hai đầu | −1,4 mm |
+| Góc 0,25°, dải 0,4 mm, giữ nhiều chu kỳ hơn | −2 đến −6 mm |
+| Giữ thêm làn có đầu phẳng | 124 lượt trên 258, so với 127 |
+| Hai hàng cùng hướng cài vào nhau | 128 lượt, so với 122, còn trong nhiễu |
+| Cài sẵn mảnh còn thiếu vào mối nối khi lập kế hoạch | Kế hoạch −141 mm, nhưng bản nháp thật +13 đến +22 mm |
+| Giảm giá mảnh nhỏ khi lập kế hoạch | +13 mm |
+| Khóa nhịp hai hàng ở mọi tiến trình | +31 mm (±8) |
+| Năm đoạn thay cho bốn | +6 mm (±5) |
+| Mức phạt đầu làn 20%/35% hoặc 30%/45% | −6 đến −7 mm (±7 đến 9), trong nhiễu |
+| Thêm thời gian đặt mặt bằng tự do cho 51 tấm có bộ to | +5 và +10 mm (±9), 0/51 tấm thêm được bộ |
+
+### 2.7. Không tăng: ghép làn, đợt sửa cục bộ
+
+Đo trên tấm huấn luyện. Chiều dài là mức thay đổi trung bình của bản nháp, số dương là dài hơn, tức là kém hơn.
+
+| Thử | Kết quả |
+|---|---|
+| Kế hoạch mặt bằng chỉ dùng số chu kỳ nguyên | Đánh giá 60 triệu lần, vẫn dài hơn mức lý tưởng 400 đến 600 mm |
+| Nén rồi sửa luân phiên nhiều vòng | Khoảng 1 lần thành công trong 14 vòng |
+| Dịch cả phần bên phải một đường cắt sang trái | Đường cắt ngẫu nhiên không thành công lần nào. Đường cắt tối ưu dài hơn 3 đến 15 mm |
+| Ép chèn mảnh còn thiếu | +3 đến +7 mm |
+| Xếp lại cả một hàng ngang | −1 đến +16 mm |
+| Cho các mảnh chồng nhẹ trong lúc dựng | Kém hơn khi đo đúng |
+| Dải rộng 2, 3, 5, 6, 8 mm thay cho 4 mm | Khác biệt nằm trong sai số |
+| Gỡ chồng lấn 100 bước thay cho 24 | −10 mm nhưng tốn gấp 2,6 lần thời gian |
+| Dựng nháp trên khổ vải rộng thêm 3, 6, 10, 15 mm rồi nén về 1.500 mm | −3, +3, +11, +37 mm (±3 đến 4) |
+| Tìm mặt bằng lâu hơn: 25 và 90 giây thay cho 5 giây | +3 và +3 mm (±4) |
+| Một lượt 160 giây thay cho bốn lượt 40 giây | 56 đến 60 tấm, so với 61 |
+
+**Tăng thời gian tính không đủ để lên 87%.** Trên 100 tấm huấn luyện lấy ngẫu nhiên trong số các tấm còn cơ hội, số tấm thêm được bộ như sau:
+
+| Số lượt 40 giây, một nhân | 1 | 2 | 4 | 8 | 16 |
+|---|---:|---:|---:|---:|---:|
+| Số tấm thêm được bộ | 2,5 | 3,8 | 5,3 | 6,9 | 9,0 |
+
+Mỗi lần nhân đôi lượng tính chỉ thêm khoảng 0,06 điểm phần trăm. Gộp mọi lượt thử của đợt này trên 231 tấm, trung vị khoảng 2.300 giây nhân mỗi tấm, tức gấp năm lần một lượt thi: tỷ lệ của nhóm tấm đó chỉ từ 85,77% lên 86,01%.
+
+**Trộn hai loại rập trong cùng một ô lặp cũng không khít hơn.** Trên 48 cặp loại rập lớn của 8 tấm, ô lặp chứa cả hai loại kém khít hơn để riêng ở 47 cặp, thường kém khoảng 2,4 điểm phần trăm. Cặp tốt nhất chỉ hơn 0,7 điểm. Đây là phép ước lượng trên ô lặp vô hạn, chưa phải thử trong bộ giải. [Số liệu](local/research/results/2026-12-25-xep-thang/tron-hai-loai.txt).
+
+### 2.8. Chưa thử
 
 Các mục này **chưa có kết quả**, không được nói là "đã thử và thất bại".
 
@@ -170,7 +311,6 @@ Các mục này **chưa có kết quả**, không được nói là "đã thử 
 | Tháo một cửa sổ, nới rồi siết lại bằng bộ tách riêng | Chưa viết đúng dạng. D5 và ALNS chỉ gần giống |
 | Chia thời gian theo diện tích có thể thu được | Chưa thử |
 | Đo chồng lấn trên cạnh cho các chế độ cũ | Đã có mã thử, chưa đo |
-| Dùng 8 đến 14 tiến trình ghép làn cho mỗi tấm | Chưa đo |
 | LLM viết và tiến hóa hàm chấm điểm | Chưa thử |
 | Fine-tune mô hình lớn, QLoRA, học tăng cường, diffusion | Chưa chạy. Chỉ khảo sát tài liệu, chưa thấy bằng chứng có ích ở quy mô hàng trăm mảnh |
 
@@ -196,10 +336,12 @@ Các mục này **chưa có kết quả**, không được nói là "đã thử 
 
 ## Phần 4. Còn thiếu bao nhiêu?
 
-| Mục tiêu trung bình | WA tối đa (m²) | Còn phải giảm từ 275,69 m² |
+| Mục tiêu trung bình | WA tối đa (m²) | Còn phải giảm từ 245,38 m² |
 |---:|---:|---:|
-| 85% | 270 | 5,69 m² |
-| 86% | 252 | 23,69 m² |
-| 90% | 180 | 95,69 m² |
+| 86% | 252 | Đã đạt, dư 6,62 m² |
+| 87% | 234 | 11,38 m² |
+| 90% | 180 | 65,38 m² |
 
-Mỗi bộ trung bình chiếm khoảng 0,46 m². Vì vậy 86% cần thêm khoảng 50 bộ trên 200 tấm, còn 90% cần khoảng 200 bộ, tức trung bình mỗi tấm thêm một bộ. Đây là phép chia trung bình, chưa xét hình học có cho phép hay không.
+Mỗi bộ trung bình chiếm khoảng 0,47 m². Vì vậy 87% cần thêm khoảng 24 bộ trên 200 tấm, còn 90% cần khoảng 139 bộ. Đây là phép chia trung bình, chưa xét hình học có cho phép hay không. Chỉ còn 7 tấm mà bộ kế tiếp cần từ 88% vải trở xuống, và 41 tấm cần từ 90% trở xuống.
+
+**Vì sao trung bình 90% khó xảy ra với luật này?** Tấm vải chỉ nhận trọn bộ. Một bộ chiếm trung bình 4,8% tấm vải, nên phần lẻ cuối tấm mất khoảng 2,4 điểm dù xếp khít đến đâu. Trung bình 86,4% nghĩa là các sơ đồ đang khít khoảng 88,8%. Trung bình 90% đòi độ khít khoảng 92,4%, trong khi lặp vô hạn từng loại rập theo cách khít nhất tìm được, không tính mép vải hay mối nối, chỉ đạt trung bình 92,0%. Đội nào báo 90% thì nên hỏi họ đo trên những tấm nào, và chia cho cả tấm 6 m hay chỉ phần vải đã dùng. Nhóm chưa kiểm chứng số của đội khác.

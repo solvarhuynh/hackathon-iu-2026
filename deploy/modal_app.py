@@ -22,6 +22,8 @@ native = [
     "weave.hpp",
     "laneplan.hpp",
     "ties.hpp",
+    "tune.hpp",
+    "patch.hpp",
     "floor.hpp",
     "lanes.hpp",
     "separate.hpp",

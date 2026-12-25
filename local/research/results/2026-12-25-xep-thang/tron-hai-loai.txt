@@ -1,0 +1,96 @@
+set_000555 [3, 3, 2, 1]
+one 0 area 35866 dens 0.9086
+one 1 area 35301 dens 0.9377
+one 2 area 32129 dens 0.9026
+one 3 area 43916 dens 0.9195
+pair 0 1 apart 0.9228 mixed4 0.8985 mixed2 0.8726 gain -0.0243
+pair 0 2 apart 0.9058 mixed4 0.8734 mixed2 0.8554 gain -0.0324
+pair 0 3 apart 0.9146 mixed4 0.9021 mixed2 0.8939 gain -0.0125
+pair 1 2 apart 0.9207 mixed4 0.8945 mixed2 0.8473 gain -0.0261
+pair 1 3 apart 0.9275 mixed4 0.9123 mixed2 0.8682 gain -0.0152
+pair 2 3 apart 0.9123 mixed4 0.8791 mixed2 0.8608 gain -0.0332
+
+set_000059 [3, 4, 2, 2]
+one 0 area 42011 dens 0.9208
+one 1 area 29400 dens 0.9504
+one 2 area 42303 dens 0.9230
+one 3 area 32816 dens 0.9182
+pair 0 1 apart 0.9327 mixed4 0.8938 mixed2 0.8523 gain -0.0389
+pair 0 2 apart 0.9219 mixed4 0.9215 mixed2 0.9202 gain -0.0003
+pair 0 3 apart 0.9196 mixed4 0.8959 mixed2 0.8824 gain -0.0237
+pair 1 2 apart 0.9340 mixed4 0.8935 mixed2 0.8545 gain -0.0405
+pair 1 3 apart 0.9331 mixed4 0.9230 mixed2 0.8722 gain -0.0101
+pair 2 3 apart 0.9209 mixed4 0.8931 mixed2 0.8836 gain -0.0277
+
+set_000882 [2, 1, 3, 1]
+one 0 area 66607 dens 0.9398
+one 1 area 84846 dens 0.9185
+one 2 area 18336 dens 0.9964
+one 3 area 52964 dens 0.9026
+pair 0 1 apart 0.9278 mixed4 0.9114 mixed2 0.8721 gain -0.0164
+pair 0 2 apart 0.9515 mixed4 0.9360 mixed2 0.8596 gain -0.0155
+pair 0 3 apart 0.9230 mixed4 0.9018 mixed2 0.8417 gain -0.0212
+pair 1 2 apart 0.9315 mixed4 0.9137 mixed2 0.8479 gain -0.0178
+pair 1 3 apart 0.9124 mixed4 0.8702 mixed2 0.8438 gain -0.0422
+pair 2 3 apart 0.9250 mixed4 0.9192 mixed2 0.8206 gain -0.0059
+
+set_000309 [3, 4, 3, 2]
+one 0 area 56648 dens 0.9211
+one 1 area 19248 dens 0.9402
+one 2 area 12627 dens 0.9559
+one 3 area 5767 dens 0.9974
+pair 0 1 apart 0.9259 mixed4 0.8955 mixed2 0.8693 gain -0.0304
+pair 0 2 apart 0.9273 mixed4 0.9180 mixed2 0.8831 gain -0.0092
+pair 0 3 apart 0.9277 mixed4 0.9085 mixed2 0.8443 gain -0.0192
+pair 1 2 apart 0.9464 mixed4 0.9223 mixed2 0.9087 gain -0.0241
+pair 1 3 apart 0.9528 mixed4 0.9335 mixed2 0.8743 gain -0.0193
+pair 2 3 apart 0.9685 mixed4 0.9527 mixed2 0.9267 gain -0.0158
+
+set_000732 [3, 2, 2, 2]
+one 0 area 39676 dens 0.9369
+one 1 area 46982 dens 0.9047
+one 2 area 43453 dens 0.9361
+one 3 area 14058 dens 0.9476
+pair 0 1 apart 0.9192 mixed4 0.8956 mixed2 0.8687 gain -0.0236
+pair 0 2 apart 0.9364 mixed4 0.9431 mixed2 0.8919 gain 0.0067
+pair 0 3 apart 0.9396 mixed4 0.9253 mixed2 0.8694 gain -0.0144
+pair 1 2 apart 0.9195 mixed4 0.9015 mixed2 0.8740 gain -0.0180
+pair 1 3 apart 0.9143 mixed4 0.8897 mixed2 0.8684 gain -0.0245
+pair 2 3 apart 0.9389 mixed4 0.9388 mixed2 0.8857 gain -0.0001
+
+set_000261 [3, 2, 1, 1]
+one 0 area 41238 dens 0.9061
+one 1 area 43986 dens 0.9400
+one 2 area 42041 dens 0.9059
+one 3 area 41741 dens 0.9352
+pair 0 1 apart 0.9233 mixed4 0.8941 mixed2 0.8605 gain -0.0292
+pair 0 2 apart 0.9060 mixed4 0.8824 mixed2 0.8308 gain -0.0236
+pair 0 3 apart 0.9205 mixed4 0.8989 mixed2 0.8711 gain -0.0216
+pair 1 2 apart 0.9230 mixed4 0.8980 mixed2 0.8887 gain -0.0250
+pair 1 3 apart 0.9377 mixed4 0.9353 mixed2 0.9201 gain -0.0024
+pair 2 3 apart 0.9203 mixed4 0.9017 mixed2 0.8858 gain -0.0186
+
+set_000258 [2, 1, 2, 2]
+one 0 area 39787 dens 0.9008
+one 1 area 32663 dens 0.9398
+one 2 area 14984 dens 0.9389
+one 3 area 14255 dens 0.9217
+pair 0 1 apart 0.9180 mixed4 0.8949 mixed2 0.8691 gain -0.0231
+pair 0 2 apart 0.9109 mixed4 0.8663 mixed2 0.8699 gain -0.0410
+pair 0 3 apart 0.9062 mixed4 0.8729 mixed2 0.8551 gain -0.0333
+pair 1 2 apart 0.9395 mixed4 0.9103 mixed2 0.8672 gain -0.0291
+pair 1 3 apart 0.9342 mixed4 0.8899 mixed2 0.8531 gain -0.0443
+pair 2 3 apart 0.9304 mixed4 0.9034 mixed2 0.8785 gain -0.0270
+
+set_000829 [2, 1, 1, 4]
+one 0 area 53770 dens 0.9224
+one 1 area 35427 dens 0.9009
+one 2 area 28539 dens 0.9544
+one 3 area 6441 dens 0.9585
+pair 0 1 apart 0.9137 mixed4 0.8637 mixed2 0.8573 gain -0.0500
+pair 0 2 apart 0.9332 mixed4 0.9050 mixed2 0.8528 gain -0.0282
+pair 0 3 apart 0.9261 mixed4 0.9214 mixed2 0.8261 gain -0.0047
+pair 1 2 apart 0.9240 mixed4 0.8911 mixed2 0.8554 gain -0.0329
+pair 1 3 apart 0.9093 mixed4 0.9091 mixed2 0.8444 gain -0.0003
+pair 2 3 apart 0.9551 mixed4 0.9157 mixed2 0.8977 gain -0.0395
+

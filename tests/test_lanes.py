@@ -3,12 +3,13 @@
 import json
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
 from engine import cli, core
 from engine.geometry import Problem, check
-from engine.race import LANES, LaneRace, workers
+from engine.race import LANES, STEP, LaneRace, workers
 
 LEG = [[0, 0], [430, 12], [440, 120], [300, 160], [180, 128], [0, 118]]
 TOP = [[0, 0], [150, 0], [168, 60], [150, 130], [0, 130]]
@@ -35,7 +36,7 @@ def garment():
 
 
 def run(p, target, seconds=8, seed=1):
-    data, _ = core.encode(p, LANES, 1.0, 2.0, (), seed, seconds, (), target)
+    data, _ = core.encode(p, LANES, 1.0, STEP, (), seed, seconds, (), target)
     out = subprocess.run(
         [str(core.BIN)], input=data, capture_output=True, text=True, timeout=seconds + 5
     )
@@ -130,6 +131,54 @@ def test_many_large_types_still_give_a_draft():
     assert int(text.split()[0]) == target
     stats = check(p, core.decode(p, text)[0], 1)
     assert stats["valid"] and stats["n"] == target
+
+
+def test_similar_types_share_the_cloth_without_ragged_seams():
+    # Three sizes of one template. Their lattices can follow each other almost without a
+    # gap, so a target that needs matched seams must still give an exact layout.
+    sizes = [
+        [[round(x * k, 2), round(y * q, 2)] for x, y in LEG]
+        for k, q in ((1, 1), (0.95, 1.03), (0.86, 0.97))
+    ]
+    p = problem(*[(2, {"vertices": v}) for v in sizes], (2, {"vertices": TOP}))
+    target = int(0.8 * p.sheet / p.area)
+    text = run(p, target, seconds=20)
+    assert int(text.split()[0]) == target
+    stats = check(p, core.decode(p, text)[0], 1)
+    assert stats["valid"] and stats["n"] == target
+
+
+def test_repair_shortens_a_draft_without_losing_or_overlapping_pieces(tmp_path):
+    # The program checks every state that the repair reports as complete.
+    source = Path(__file__).with_name("patch_test.cpp")
+    program = tmp_path / "patch"
+    subprocess.run(
+        ["c++", "-std=c++17", "-O0", "-w", str(source), "-o", str(program)], check=True
+    )
+    out = subprocess.run([str(program)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-300:]
+
+@pytest.mark.parametrize("quarters", [0, 1, 2, 3])
+def test_drawing_angle_does_not_change_what_fits(quarters):
+    # One flat and one bumpy side. Four rows only fit with the flat sides at the edges, so
+    # lanes that start with the piece and lanes that start with its turned copy both count.
+    bump = [[0, 0], [300, 0], [300, 60], [220, 60]]
+    bump += [[200, 110], [100, 110], [80, 60], [0, 60]]
+    for _ in range(quarters):
+        bump = [[300 - y, x] for x, y in bump]
+    p = problem((1, {"vertices": bump}), L=5600, W=350)
+    text = run(p, 72, seconds=5)
+    assert int(text.split()[0]) == 72
+    stats = check(p, core.decode(p, text)[0], 1)
+    assert stats["valid"] and stats["n"] == 72
+
+
+@pytest.mark.parametrize("L,W", [(900, 700), (6000, 130), (1500, 6000)])
+def test_other_sheet_sizes_do_not_break_the_planner(L, W):
+    p = problem((2, {"vertices": LEG}), (2, {"vertices": STRIP}), L=L, W=W)
+    text = run(p, max(1, int(0.6 * p.sheet / p.area)), seconds=4)
+    if int(text.split()[0]):
+        assert check(p, core.decode(p, text)[0], 1)["valid"]
 
 
 def test_a_free_core_adds_one_worker():

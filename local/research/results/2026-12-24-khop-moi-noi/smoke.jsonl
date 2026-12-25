@@ -1,0 +1,8 @@
+{"file": "set_000853", "target": 35, "seed": 1, "conf": "v4", "sec": 2.86, "ok": 1, "used": 5999.965, "evals": 70}
+{"file": "set_000499", "target": 7, "seed": 1, "conf": "v4", "sec": 4.96, "ok": 0, "used": 6302.3, "evals": 507}
+{"file": "set_000618", "target": 19, "seed": 1, "conf": "v4", "sec": 4.96, "ok": 0, "used": 6183.6, "evals": 563}
+{"file": "set_000902", "target": 16, "seed": 1, "conf": "v4", "sec": 5.01, "ok": 0, "used": 6120.6, "evals": 193}
+{"file": "set_000853", "target": 35, "seed": 1, "conf": "v4", "sec": 2.81, "ok": 1, "used": 5999.96487, "evals": 87}
+{"file": "set_000499", "target": 7, "seed": 1, "conf": "v4", "sec": 4.95, "ok": 0, "used": 6191.9, "evals": 1167}
+{"file": "set_000618", "target": 19, "seed": 1, "conf": "v4", "sec": 4.96, "ok": 0, "used": 6345.8, "evals": 765}
+{"file": "set_000902", "target": 16, "seed": 1, "conf": "v4", "sec": 4.96, "ok": 0, "used": 6176.1, "evals": 261}

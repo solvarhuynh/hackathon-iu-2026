@@ -125,9 +125,13 @@ Các phép đo dùng 200 tệp tách khỏi 800 tệp huấn luyện trong [dữ
 | [Thi đấu, lượt thử bổ sung](models/benchmarks/adaptive-110.csv) | 3.873 | 83,7274% | 292,906 m² |
 | [**Thi đấu, thêm độ rộng dải**](models/benchmarks/grid-110.csv) | **3.876** | **83,8013%** | **291,577 m²** |
 | Thi đấu, ghép làn bản đầu, 4 nhân máy chủ | 3.927 | 84,77% | 274,079 m² |
-| [**Thi đấu, ghép làn mới, 4 nhân máy chủ**](local/research/results/lan-v2/holdout-200.csv) | **3.955** | **85,32%** | **264,224 m²** |
+| [Thi đấu, ghép làn mới, 4 nhân máy chủ](local/research/results/lan-v2/holdout-200.csv) | 3.955 | 85,32% | 264,224 m² |
+| Thi đấu, thêm khóa nhịp và mặt bằng tự do, 4 nhân máy chủ | 3.980 | 85,88% | 254,087 m² |
+| [Thi đấu, khớp đầu làn, 4 nhân máy chủ](local/research/results/2026-12-24-khop-moi-noi/holdout-200.csv) | 3.985 | 86,04% | 251,355 m² |
+| [Thi đấu, thêm kiểu mép làn, 4 nhân máy chủ](local/research/results/2026-12-25-mep-lan/holdout-200.csv) | 3.996 | 86,27% | 247,078 m² |
+| [**Thi đấu, sửa cục bộ bản nháp, 4 nhân máy chủ**](local/research/results/2026-12-25-sua-cuc-bo/holdout-200.csv) | **4.001** | **86,37%** | **245,377 m²** |
 
-Bản đang có trong mã thêm hai hàng khác loại được khóa nhịp, bước gỡ chồng lấn nhanh hơn và [mặt bằng tự do](docs/GHEP-LAN.md) cho kit nhiều loại rập, với ngân sách 116 giây. Trên 101 tấm đã đo với bản này, tỷ lệ sử dụng vải tăng từ 85,24% lên **85,67%**, 11 tấm tăng và không tấm nào giảm. Ghép với 99 tấm đo ở phiên bản ngay trước đó thì cả 200 tấm đạt **85,77%**. [Kết quả từng tấm](local/research/results/lan-v4/holdout-200.csv).
+Bản đang có trong mã khóa nhịp hai hàng khác loại, dùng [mặt bằng tự do](docs/GHEP-LAN.md) cho kit nhiều loại rập, [khớp đầu làn ở mối nối](docs/GHEP-LAN.md#khớp-đầu-làn-ở-mối-nối) thử [cả hai kiểu mép cho mỗi làn](docs/GHEP-LAN.md#thêm-kiểu-mép-cho-làn-có-số-hàng-chẵn) và [sửa cục bộ các bản nháp](docs/GHEP-LAN.md#sửa-cục-bộ-bản-nháp), với ngân sách 116 giây. Trên đủ 200 tấm, bản này đạt **86,37%**. So với bản 86,27% ngay trước đó, có 6 tấm tăng, 193 tấm giữ và 1 tấm giảm. Trên 1.000 tấm công khai, bản này đạt [**86,44%**, 20.045 bộ](docs/GHEP-LAN.md#sửa-cục-bộ-bản-nháp).
 
 **Ghép làn theo khổ vải.** Chương trình lặp mỗi loại rập thành hàng lồng khít rồi chọn cách chồng các hàng vừa khổ 1.500 mm. Trên cùng 200 tấm và cùng loại máy chủ, bản mới xếp thêm **28 bộ** so với bản ghép làn đầu, không tấm nào giảm. [Phương pháp, kết quả và các hướng đã thử](docs/GHEP-LAN.md).
 
@@ -135,7 +139,7 @@ Bản đang có trong mã thêm hai hàng khác loại được khóa nhịp, b�
 
 **Cân bằng 15 giây.** Trên cùng 200 tấm, lịch mới xếp thêm **46 bộ**, giảm **19,752 m²** vải thừa so với bản 81,88%. Có 48 mẫu tăng số bộ, 150 mẫu giữ nguyên và 2 mẫu giảm. Mỗi tệp dùng trung bình 13,16 giây, trước đây 7,37 giây. Kiểm tra độc lập 88.727 mảnh từ 200 tệp xuất, khe nhỏ nhất 1,010 mm. [Chi tiết và cách đo lại](docs/CAN-BANG-15.md) · [Kết quả tổng hợp](models/benchmarks/balanced-15.json).
 
-Ở chế độ Cân bằng 15 giây, nhóm đạt 83,24% trên 48 mẫu đầu và 82,89% trên 152 mẫu tiếp theo với cùng cấu hình. Ở chế độ Thi đấu 110 giây, hai nhóm mẫu lần lượt đạt 84,09% và 83,71%. Nhóm đã dùng cả 200 mẫu để so sánh các phiên bản và chưa có điểm trên tập ẩn. Chế độ Thi đấu có ghép làn đạt 85,32% trên cùng 200 tấm. Chế độ Cân bằng còn cần giảm 36,428 m² vải thừa để đạt 85%.
+Ở chế độ Cân bằng 15 giây, nhóm đạt 83,24% trên 48 mẫu đầu và 82,89% trên 152 mẫu tiếp theo với cùng cấu hình. Ở chế độ Thi đấu 110 giây, hai nhóm mẫu lần lượt đạt 84,09% và 83,71%. Nhóm đã dùng cả 200 mẫu để so sánh các phiên bản và chưa có điểm trên tập ẩn. Chế độ Thi đấu có ghép làn đạt 86,27% trên cùng 200 tấm. Chế độ Cân bằng còn cần giảm 36,428 m² vải thừa để đạt 85%.
 
 **Thử nén hai chiều.** Đặt `SEAMNEST_BIAXIAL=1` để thử xếp lại trên khổ rộng hơn 1% hoặc 2% rồi nén về kích thước gốc. [Kết quả từng nhóm và cách chạy lại](docs/NEN-HAI-CHIEU.md) được ghi riêng với mốc mặc định.
 

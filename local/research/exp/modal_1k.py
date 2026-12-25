@@ -1,9 +1,9 @@
 """Run the lane solver (contest settings, 110 s) on IU sheets with Modal CPUs.
 
   Start (keeps running on Modal after this terminal closes):
-    MODAL_PROFILE=hanky77k1 PYTHONUTF8=1 python -m modal run --detach local/research/exp/modal_1k.py::launch --count 1000
+    MODAL_PROFILE=alennghia PYTHONUTF8=1 python -m modal run --detach local/research/exp/modal_1k.py::launch --count 1000
   Copy results to this machine at any time:
-    MODAL_PROFILE=hanky77k1 PYTHONUTF8=1 python -m modal run local/research/exp/modal_1k.py::fetch
+    MODAL_PROFILE=alennghia PYTHONUTF8=1 python -m modal run local/research/exp/modal_1k.py::fetch
 
 Every sheet is written to the Modal volume "seamnest-1k" as soon as it is solved:
   /rows/<set>.json      one result row (n, valid, seconds, gap, when each kit was found)

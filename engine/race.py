@@ -9,6 +9,9 @@ import tempfile
 import time
 
 LANES = 40
+# Strip width of the drafts. The exact repair absorbs the rounding, and coarse strips
+# give about twice as many drafts per second as 2 mm.
+STEP = 4.0
 
 
 def workers():
@@ -59,7 +62,7 @@ class LaneRace:
             seconds /= 2
         self.round += 1
         data, cap = self.encode(
-            self.p, LANES, self.gap, 2.0, (), self.round, seconds, (), self.target
+            self.p, LANES, self.gap, STEP, (), self.round, seconds, (), self.target
         )
         if cap < self.target:
             return False

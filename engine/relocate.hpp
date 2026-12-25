@@ -3,85 +3,108 @@
 using V = compaction::Vector2;
 using B = compaction::Body;
 struct RepairFit : compaction::Squeeze {
-  // Reuse inverse edge lengths and ray slopes for all nearby vertices
-  // at this pose. Invalidate the cache after every continuous update.
-  struct Edge {
-    V p, dir;
-    double ey, r2, slope;
+  // Edges of every piece at its current pose, one array per number so that the compiler
+  // can test several edges at once. Refreshed after every continuous update.
+  struct Edges {
+    vector<double> x, y, dx, dy, ey, r2, slope, lowX, highX, lowY, highY;
+    bool ready = false;
+    void resize(int n) {
+      for (auto *q : {&x, &y, &dx, &dy, &ey, &r2, &slope, &lowX, &highX, &lowY, &highY})
+        q->resize(n);
+    }
   };
-  vector<vector<Edge>> edges;
-  vector<int> near, side;
+  vector<Edges> edges;
+  Edges near, side; // the few edges that face the other piece
+  vector<double> gap2, cut;
   bool linearize(double pad) {
     edges.resize(v.size());
     for (auto &group : edges)
-      group.clear();
+      group.ready = false;
     return sweep(pad,
                  [this](int i, int j, double range) { nearest(i, j, range); });
+  }
+  void load(const B &b, Edges &e) const {
+    const int n = b.pts.size();
+    e.resize(n);
+    auto p = b.pts.back();
+    for (int k = 0; k < n; k++) {
+      auto q = b.pts[k], d = q - p;
+      e.x[k] = p.x, e.y[k] = p.y, e.dx[k] = d.x, e.dy[k] = d.y, e.ey[k] = q.y;
+      e.r2[k] = 1 / max(1e-18, norm2(d));
+      e.slope[k] = d.y == 0 ? 0. : d.x / d.y;
+      e.lowX[k] = min(p.x, q.x), e.highX[k] = max(p.x, q.x);
+      e.lowY[k] = min(p.y, q.y), e.highY[k] = max(p.y, q.y);
+      p = q;
+    }
+    e.ready = true;
+  }
+  // Squared distance from p to the closest of the first n edges, and the point there.
+  double closest(const Edges &e, int n, V p, V &hit) {
+    if (int(gap2.size()) < n)
+      gap2.resize(n), cut.resize(n);
+    const double *x = e.x.data(), *y = e.y.data(), *dx = e.dx.data(), *dy = e.dy.data(), *r2 = e.r2.data();
+    double *g = gap2.data(), *c = cut.data(), best = 1e18;
+    for (int k = 0; k < n; k++) {
+      const double u = p.x - x[k], w = p.y - y[k];
+      const double t = min(1., max(0., (u * dx[k] + w * dy[k]) * r2[k]));
+      const double a = u - t * dx[k], b = w - t * dy[k];
+      c[k] = t;
+      g[k] = a * a + b * b;
+    }
+    for (int k = 0; k < n; k++)
+      best = min(best, g[k]);
+    for (int k = 0; k < n; k++)
+      if (g[k] <= best) {
+        hit = {x[k] + c[k] * dx[k], y[k] + c[k] * dy[k]};
+        break;
+      }
+    return best;
   }
   void nearest(int i, int j, double pad) {
     const auto &a = v[i];
     auto &b = v[j];
-    int n = b.pts.size();
-    auto &cache = edges[j];
-    if (cache.empty()) {
-      cache.resize(n);
-      auto p = b.pts.back();
-      for (int k = 0; k < n; k++) {
-        auto q = b.pts[k], d = q - p;
-        cache[k] = {p, d, q.y, 1 / max(1e-18, norm2(d)),
-                    d.y == 0 ? 0. : d.x / d.y};
-        p = q;
-      }
-    }
+    const int n = b.pts.size();
+    auto &e = edges[j];
+    if (!e.ready)
+      load(b, e);
     const double x0 = max(a.low.x, b.low.x - pad), x1 = min(a.high.x, b.high.x + pad);
     const double y0 = max(a.low.y, b.low.y - pad), y1 = min(a.high.y, b.high.y + pad);
-    // Only a few edges face the common region. The parity test needs the edges to its
-    // right, the distance test the edges within the pad.
-    near.clear();
-    side.clear();
-    for (int k = 0; k < n; k++) {
-      auto &e = cache[k];
-      const double lowY = min(e.p.y, e.ey), highY = max(e.p.y, e.ey), ex = e.p.x + e.dir.x;
-      if (highY < y0 - pad || lowY > y1 + pad)
-        continue;
-      const double highX = max(e.p.x, ex);
-      if (highX < x0 - pad)
-        continue;
-      if (highY >= y0 && lowY <= y1)
-        side.push_back(k);
-      if (min(e.p.x, ex) <= x1 + pad)
-        near.push_back(k);
-    }
+    // The parity test needs the edges to the right of the common region, the distance
+    // test the edges within the pad.
+    if (int(near.x.size()) < n)
+      near.resize(n), side.resize(n);
+    int nears = -1, sides = 0;
     for (auto p : a.pts) {
       if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1)
         continue;
-      bool inside = false;
-      for (int k : side) {
-        auto &e = cache[k];
-        if ((e.p.y > p.y) != (e.ey > p.y) && p.x - e.p.x < (p.y - e.p.y) * e.slope)
-          inside = !inside;
-      }
-      double dist = inf;
-      V hit{0, 0};
-      auto test = [&](const Edge &e) {
-        V d = p - e.p;
-        double t = clamp(dot(d, e.dir) * e.r2, 0., 1.);
-        V q = e.p + e.dir * t;
-        double gap2 = norm2(q - p);
-        if (gap2 < dist) {
-          dist = gap2;
-          hit = q;
+      if (nears < 0) {
+        nears = 0;
+        for (int k = 0; k < n; k++) {
+          if (e.highY[k] < y0 - pad || e.lowY[k] > y1 + pad || e.highX[k] < x0 - pad)
+            continue;
+          if (e.highY[k] >= y0 && e.lowY[k] <= y1) {
+            side.x[sides] = e.x[k], side.y[sides] = e.y[k], side.ey[sides] = e.ey[k];
+            side.slope[sides++] = e.slope[k];
+          }
+          if (e.lowX[k] <= x1 + pad) {
+            near.x[nears] = e.x[k], near.y[nears] = e.y[k], near.dx[nears] = e.dx[k];
+            near.dy[nears] = e.dy[k], near.r2[nears++] = e.r2[k];
+          }
         }
-      };
-      for (int k : near)
-        test(cache[k]);
+      }
+      int crossings = 0;
+      const double *sx = side.x.data(), *sy = side.y.data(), *se = side.ey.data(), *ss = side.slope.data();
+      for (int k = 0; k < sides; k++)
+        crossings += int(((sy[k] > p.y) != (se[k] > p.y)) & (p.x - sx[k] < (p.y - sy[k]) * ss[k]));
+      const bool inside = crossings & 1;
+      V hit{0, 0};
+      double dist = closest(near, nears, p, hit);
       if (dist > pad * pad) {
         if (!inside)
           continue;
-        for (auto &e : cache) // deep inside, the nearest edge may be anywhere
-          test(e);
+        dist = closest(e, n, p, hit); // deep inside, the nearest edge may be anywhere
       }
-      double d = sqrt(max(1e-20, dist)) * (inside ? -1. : 1.);
+      const double d = sqrt(max(1e-20, dist)) * (inside ? -1. : 1.);
       add(i, j, p, hit, (p - hit) * (1 / d), clearance - d);
     }
   }
