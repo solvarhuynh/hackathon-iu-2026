@@ -15,6 +15,7 @@ pip install "numpy>=2,<3" "shapely>=2.1,<3" pytest
 
 mkdir -p .cache data/iu
 g++ -std=c++17 -O3 -ffast-math engine/nest.cpp -o .cache/nest
+g++ -std=c++17 -O3 -ffast-math engine/lane/nest.cpp -o .cache/nest-lane
 ```
 
 Dữ liệu IU không nằm trong Git. Lấy dữ liệu về `data/iu/train/` ở gốc repo theo [hướng dẫn dữ liệu](../../../data/README.md), rồi tạo bản sao có cờ hai chiều:
@@ -30,22 +31,20 @@ Kiểm tra bản cài đặt:
 python -m pytest tests
 ```
 
-## 2. Chọn kiểu xếp cột
+## 2. Các bản có thể chạy
 
-Biến môi trường `SEAMNEST_KIND` chọn cách xếp rập lớn trong một cột:
+Mặc định là bản tốt nhất: ghép làn luân phiên với cột đảo đầu. Hai biến môi trường dưới đây chỉ dùng để so sánh.
 
-| Giá trị | Ý nghĩa |
+| Biến | Giá trị |
 |---|---|
-| `turn` | Đảo đầu: mảnh xuôi và mảnh ngược xen kẽ. **Kết quả tốt nhất** |
-| `same` | Các mảnh trong một cột cùng hướng |
-| để trống | Thử cả hai kiểu |
+| `SEAMNEST_LANES` | `0` tắt ghép làn, chỉ còn cột so le |
+| `SEAMNEST_KIND` | Kiểu cột: `turn` đảo đầu (mặc định), `same` cùng chiều, `both` thử cả hai |
 
 ## 3. Chạy trên CPU của máy
 
 **Một mẫu:**
 
 ```bash
-export SEAMNEST_KIND=turn
 python -m engine.cli data/iu/two-way/set_000652.json --quality auto --seconds 285 --progress -o .cache/652.json
 python -m engine.cli data/iu/two-way/set_000652.json --check .cache/652.json
 ```
@@ -58,7 +57,6 @@ Với tệp chưa có `"rotation_mode": "two_way"`, thêm `--rotation two-way` v
 python scripts/rotation_lab.py run .cache/cpu-90 --count 48 --seconds 90 --workers 4
 ```
 
-- Lệnh này mặc định dùng kiểu `turn`. Đặt `SEAMNEST_KIND` thành `same` hoặc `both` để so sánh.
 - `--workers`: số mẫu chạy cùng lúc, nên nhỏ hơn số nhân CPU.
 - `--count`: tối đa 200 mẫu đánh giá. Dùng `--all` để chạy đủ 1.000 mẫu.
 - Bị ngắt giữa chừng thì chạy lại đúng lệnh cũ, các mẫu đã xong được giữ lại.
@@ -72,24 +70,24 @@ pip install modal
 modal setup
 
 modal deploy deploy/modal_two_way.py
-python deploy/modal_two_way.py launch dao-dau-285 285 0 turn
+python deploy/modal_two_way.py launch hai-chieu-285 285 0
 ```
 
 Các tham số sau `launch` lần lượt là:
 
 1. Tên lượt chạy. Dùng tên mới nếu đã sửa mã hoặc đổi tham số.
 2. Số giây mỗi mẫu, tối đa 298.
-3. Số mẫu, `0` là đủ 1.000. 200 mẫu đánh giá luôn chạy trước.
-4. Kiểu cột: `turn`, `same` hoặc `both`.
+3. Số mẫu, `0` là đủ 1.000. 200 mẫu đánh giá luôn chạy trước. Số âm, ví dụ `-60`, lấy 60 mẫu ngoài 200 mẫu đánh giá để thử ý tưởng.
+4. Bản cần chạy, có thể bỏ trống: `lanes` là bản có ghép làn, `columns` là bản trước đó. Viết `lanes,columns` để so hai bản.
 
 Xem tiến độ và tải kết quả:
 
 ```bash
-modal volume ls seamnest-option-2 dao-dau-285
-modal volume get seamnest-option-2 dao-dau-285 .cache/
+modal volume ls seamnest-option-2 hai-chieu-285
+modal volume get seamnest-option-2 hai-chieu-285 .cache/
 ```
 
-Có tệp `FINISHED` là đã chạy xong đủ mẫu. Kết quả nằm trong `turn/results.csv` và `turn/placements/`. Mẫu bị lỗi được ghi vào `errors.log`.
+Có tệp `FINISHED` là đã chạy xong đủ mẫu. Kết quả nằm trong `lanes/results.csv` và `lanes/placements/`. Mẫu bị lỗi được ghi vào `errors.log`.
 
 Với 100 mẫu cùng lúc, 1.000 mẫu ở mức 285 giây dùng tối đa khoảng 80 giờ CPU và mất khoảng 50 phút.
 
@@ -97,7 +95,9 @@ Với 100 mẫu cùng lúc, 1.000 mẫu ở mức 285 giây dùng tối đa kho�
 
 | Tệp | Vai trò |
 |---|---|
-| `engine/core.py` | Lịch chạy: sơ đồ ban đầu, sau đó các lượt tách chồng (chế độ 49) |
+| `engine/core.py` | Lịch chạy: sơ đồ ban đầu, sau đó luân phiên ghép làn (chế độ 40) và tách chồng (chế độ 49) |
+| `engine/lane/` | Bộ ghép làn của nhóm, khóa ở 0° và 180°, dịch thành `.cache/nest-lane` |
+| `engine/lane/laneplan.hpp` | Tạo các làn và chọn cách chồng làn theo khổ vải |
 | `engine/infill.hpp` | Xếp rập lớn, nhét rập nhỏ, điều khiển tách chồng |
 | `engine/lattice.hpp` | Các kiểu cột so le, cùng chiều và đảo đầu |
 | `engine/relocate.hpp` | Đẩy các mảnh ra cho hết chồng |

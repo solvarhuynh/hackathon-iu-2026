@@ -55,7 +55,8 @@ def test_invalid_rotation_mode_rejected():
         Problem({"L": 100, "W": 100, "pieces": [PIECE], "rotation_mode": "one-way"})
 
 
-def test_one_way_repair_separates_without_turning():
+@pytest.mark.parametrize("mode, step", [(core.REPAIR, 2.5), (core.LANE, 2.0)])
+def test_one_way_repair_separates_without_turning(mode, step):
     tri = [[0, 0], [260, 20], [40, 300]]
     leaf = [[0, 0], [90, 10], [70, 80], [10, 60]]
     p = Problem(
@@ -69,7 +70,7 @@ def test_one_way_repair_separates_without_turning():
             "rotation_mode": "one_way",
         }
     )
-    plan, _ = core.trial(p, core.REPAIR, target=20, step=2.5, rounds=1, seconds=10)
+    plan, _ = core.trial(p, mode, target=20, step=step, rounds=1, seconds=10)
     assert check(p, plan)["n"] == 20
 
 
@@ -83,8 +84,8 @@ def test_two_way_allows_only_a_half_turn():
     assert not check(p, [flipped])["valid"]
 
 
-@pytest.mark.parametrize("rounds", [1, 2])
-def test_two_way_repair_nests_opposite_triangles(rounds):
+@pytest.mark.parametrize("mode, rounds", [(core.REPAIR, 1), (core.REPAIR, 2), (core.LANE, 2)])
+def test_two_way_repair_nests_opposite_triangles(mode, rounds):
     tri = [[0, 0], [300, 0], [0, 300]]
     leaf = [[0, 0], [90, 10], [70, 80], [10, 60]]
     p = Problem(
@@ -98,5 +99,5 @@ def test_two_way_repair_nests_opposite_triangles(rounds):
             "rotation_mode": "two_way",
         }
     )
-    plan, _ = core.trial(p, core.REPAIR, target=28, step=2.5, rounds=rounds, seconds=10)
+    plan, _ = core.trial(p, mode, target=28, step=2.5, rounds=rounds, seconds=10)
     assert check(p, plan)["n"] == 28

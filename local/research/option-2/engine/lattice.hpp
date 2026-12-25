@@ -5,10 +5,11 @@ bool lattice = false, nested = false;
 mutable vector<vector<ColumnSearch>> latticeCache;
 
 // With two directions, SEAMNEST_KIND restricts a column to copies of the same
-// direction ("same") or to alternating ones ("turn"). Unset compares both.
+// direction ("same") or to alternating ones ("turn", the default). "both" compares them.
 static bool allowed(bool turned) {
   static const char *kind = getenv("SEAMNEST_KIND");
-  return !TWO || !kind || !*kind || string(kind) == (turned ? "turn" : "same");
+  return !TWO || (kind && string(kind) == "both") ||
+         (kind ? string(kind) : "turn") == (turned ? "turn" : "same");
 }
 
 // Horizontal displacement of q, raised by s strips, to the right of p.

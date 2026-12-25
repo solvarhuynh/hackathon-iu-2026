@@ -35,7 +35,7 @@ Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để 
 | `results/modal-1k/checkpoint-*.json`, `run.log` | Điểm lưu mỗi 100 tấm, nhật ký Modal | < 0,1 MB | có | Sau thi | như trên |
 | `results/modal-1k/plans/*.json.gz` | 1.000 sơ đồ xếp thật (đầu ra `placements`), dùng để kiểm tra lại hoặc mở trên viewer | 250 MB | có | Sau thi (xem ghi chú) | chạy lại Modal khoảng 40 phút |
 | `option-2/` | Bộ giải hai chiều (0° và 180°), chạy độc lập trên CPU hoặc Modal | 0,3 MB | có | **Giữ** | — |
-| `results/2026-12-25-option-2/*.csv` | Hai lượt hai chiều trên 1.000 tấm (78,51%, 79,39%) và hai lượt trên 200 tấm | 0,2 MB | có | **Giữ** | `option-2/deploy/modal_two_way.py` |
+| `results/2026-12-25-option-2/*.csv` | Ba lượt hai chiều trên 1.000 tấm (78,51%, 79,39%, 82,50%) và hai lượt trên 200 tấm | 0,2 MB | có | **Giữ** | `option-2/deploy/modal_two_way.py` |
 | `exp/modal_1k.py` | Chạy 1.000 tấm trên Modal: `debug`, `launch`, `fetch` | | có | Giữ | — |
 | `exp/check1k.py` | Kiểm tra lại toàn bộ `plans/` bằng `check` | | có | Giữ | — |
 | `exp/laneplan*.hpp`, `exp/lanes*.hpp` (có `_vN`) | Các bản nháp C++ của ghép làn. Bản cuối đã nằm ở `port/` | 0,3 MB | có | Xóa được | — |

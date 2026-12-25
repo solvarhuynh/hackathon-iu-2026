@@ -17,6 +17,7 @@ CELLS = 37
 WEAVE = 38
 CONTACT = 39
 REPAIR = 49  # Overlap one extra kit, then separate the pieces.
+LANE = 40  # Rows of one type along the roll, built by engine/lane.
 # Search for the order of the two types after the 90 s portfolio.
 ORDER_PASS = (MIXED, 2.5, 20.0, 5)
 SPAN_PASS = (COLUMNS, 2.5, 20.0, 12)
@@ -199,7 +200,7 @@ def trial(
             seconds=0,
             aborted=False,
         )
-    command = [str(BIN)]
+    command = [str(BIN.with_name("nest-lane") if mode == LANE else BIN)]
     if problem.fixed_rotation:
         command.append("--" + problem.rotation_mode.replace("_", "-"))
     with subprocess.Popen(
@@ -652,8 +653,16 @@ def solve(
                 (20, 1.1, 16.0, 52),
             ]
             # Each success raises the target. Alternate the two kinds of columns.
-            part = 0.45 * budget
-            schedule += [(REPAIR, 2.5, part, 1), (REPAIR, 2.5, budget, 2)] * 3
+            if os.getenv("SEAMNEST_LANES") == "0":
+                part = 0.45 * budget
+                schedule += [(REPAIR, 2.5, part, 1), (REPAIR, 2.5, budget, 2)] * 3
+            else:
+                # Every round is another way to plan the lanes and another seed.
+                order = (3, 5, 2, 4, 1, 6)
+                rounds = [k * 6 + style for k in range(14) for style in order]
+                for k in range(40):
+                    schedule += [(LANE, 2.0, 60.0, r) for r in rounds[2 * k : 2 * k + 2]]
+                    schedule.append((REPAIR, 2.5, 45.0, 1 + k % 2))
         ordered_index = len(schedule)
     attempted = set()
 
@@ -692,12 +701,14 @@ def solve(
         ) and idx < ordered_index
         extra = idx == extra_index
         if (
-            mode in (23, RANKED, RELOCATE, COLUMNS, MIXED, ALNS, WEAVE, CONTACT, REPAIR)
+            mode in (23, RANKED, RELOCATE, COLUMNS, MIXED, ALNS, WEAVE, CONTACT, REPAIR, LANE)
             or extra
         ) and (not best or remaining() - reserve < 0.50):
             continue
         if mode == REPAIR:
             label = "Ép thêm bộ và tách chồng"
+        elif mode == LANE:
+            label = "Ghép làn"
         elif mode == WEAVE:
             label = "Chia nhóm và xếp cụm lặp"
         elif mode == CONTACT:

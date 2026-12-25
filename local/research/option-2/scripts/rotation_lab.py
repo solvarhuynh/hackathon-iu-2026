@@ -115,8 +115,8 @@ def main():
         prepare()
         return 0
     source = TWO_WAY if args.rotation == "two-way" else TRAIN
-    if not (ROOT / ".cache/nest").is_file():
-        parser.error("Hãy biên dịch .cache/nest trước.")
+    if not all((ROOT / ".cache" / n).is_file() for n in ("nest", "nest-lane")):
+        parser.error("Hãy biên dịch .cache/nest và .cache/nest-lane trước.")
     maximum = 300 if args.rotation == "two-way" else 110
     if not 1 <= args.seconds <= maximum or args.workers < 1:
         parser.error(f"Cần 1–{maximum} giây và ít nhất một worker.")
@@ -133,8 +133,6 @@ def main():
     kind = os.environ.setdefault("SEAMNEST_KIND", "turn")
     if kind not in ("both", "same", "turn"):
         parser.error("SEAMNEST_KIND phải là both, same hoặc turn.")
-    if kind == "both":
-        os.environ["SEAMNEST_KIND"] = ""
     config = dict(
         kind=kind,
         rotation=args.rotation,
