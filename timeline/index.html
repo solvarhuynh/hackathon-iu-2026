@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="description" content="Bộ giải SeamNest thay đổi thế nào qua từng thí nghiệm." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Cpath d='M16 7l9 9-9 9-9-9z' fill='%23fff'/%3E%3C/svg%3E" />
+    <title>Tiến trình SeamNest</title>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="bar-name" href="#top">SeamNest</a>
+      <nav class="days" aria-label="Ngày thí nghiệm"></nav>
+      <button class="pill" type="button" id="run">Dừng chạy</button>
+    </header>
+    <main>
+      <div class="stage">
+        <div class="view" id="view" aria-hidden="true"></div>
+        <p class="now" id="now" aria-hidden="true"></p>
+      </div>
+      <div class="story" id="top"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
