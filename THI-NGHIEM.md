@@ -185,7 +185,9 @@ Hoàng cũng đã thử nhưng không giúp nhiều: tăng thời gian từ 90 l
 
 1. Thêm một dòng vào bảng 1.1, đủ ngày và người làm. Kéo mã của ai về thì ghi tên người đó và ngày của họ.
 2. Thêm một mục vào `STEPS` và khối mới vào `NODES` trong [timeline/src/data.ts](timeline/src/data.ts).
-3. Trong thư mục `timeline/`, chạy `npm run deploy`. Lệnh này tính lại mọi con số từ CSV gốc, lệch thì dừng. Vercel chỉ nhận khi commit mới nhất là của người trong team Vercel (solvarhuynh).
+3. Tấm vải mô phỏng dùng mẫu `set_000573`. Nếu thí nghiệm thêm được bộ trên mẫu này, chép JSON kết quả thành `<số mục>.json` vào một thư mục rồi chạy `python timeline/pack.py <thư mục>`. Không thêm bộ thì trang tự dùng lại sơ đồ gần nhất. Sơ đồ là kết quả thật của bộ giải ở từng phiên bản, còn thứ tự đặt mảnh và bước ép là mô phỏng.
+4. Từ mục 17 trở đi có hai hướng chạy cùng lúc: hướng 1 dựng nháp rồi nén, hướng 2 ghép làn. Điền `race` cho mục mới để trang ghi mỗi hướng tìm ra bao nhiêu bộ. Lệnh kiểm tra đếm lại từ nhật ký, chế độ 40 là hướng 2. Ở bản 86,37%, hướng 1 tìm ra 3.838 bộ, hướng 2 tìm thêm 163 bộ.
+5. Trong thư mục `timeline/`, chạy `npm run deploy`. Lệnh này tính lại mọi con số từ CSV gốc, lệch thì dừng. Vercel chỉ nhận khi commit mới nhất là của người trong team Vercel (solvarhuynh).
 
 ---
 
@@ -301,12 +303,48 @@ Mỗi lần nhân đôi lượng tính chỉ thêm khoảng 0,06 điểm phần 
 
 **Trộn hai loại rập trong cùng một ô lặp cũng không khít hơn.** Trên 48 cặp loại rập lớn của 8 tấm, ô lặp chứa cả hai loại kém khít hơn để riêng ở 47 cặp, thường kém khoảng 2,4 điểm phần trăm. Cặp tốt nhất chỉ hơn 0,7 điểm. Đây là phép ước lượng trên ô lặp vô hạn, chưa phải thử trong bộ giải. [Số liệu](local/research/results/2026-12-25-xep-thang/tron-hai-loai.txt).
 
-### 2.8. Chưa thử
+### 2.8. Ghép nhánh của Hoàng và tìm nút thắt gốc (25/12/2026, Nghĩa)
+
+**Đưa cách nhét rập nhỏ của Hoàng vào ghép làn.** Nén rập lớn trước, nhét rập nhỏ vào hốc thật, cho chồng nhẹ rồi tách ra. Mã ghép được ngay vì hai nhánh chung nền. Đo trên 86 tấm huấn luyện, mỗi tấm hai lượt 40 giây, một nhân:
+
+| Rập được để lại nhét sau | Lượt thêm được bộ | Số tấm thêm được bộ |
+|---|---:|---:|
+| Bản hiện tại | **100/172** | **58** |
+| Dưới 4% rập lớn nhất | 96 | 52 |
+| Dưới 6% | 98 | 53 |
+| Dưới 6%, cho chồng sâu hơn | 101 | 57 |
+| Dưới 10% | 87 | 53 |
+
+Không hơn. Lý do đo được: ở bản hiện tại, rập dưới 10% rập lớn nhất chỉ làm bản nháp dài thêm khoảng 20% diện tích của chúng, nên gần như không còn gì để lấy.
+
+**Năm giả định cả nhóm chưa từng kiểm tra:**
+
+| Giả định | Kết quả |
+|---|---|
+| Một cặp xuôi ngược là ô lặp khít nhất | Đúng. Ô 3 và 4 mảnh không hơn trên 48 loại rập, nhiều nhất hơn 0,6 điểm |
+| Chỉ cần khóa nhịp từng cặp làn | Đúng. Khóa chuỗi ba, bốn làn rút kế hoạch nới lỏng 4 mm. Khóa từng cặp đã rút 58 mm |
+| Bỏ sớm các làn mép lồi lõm không sao | Đúng. Giữ lại chúng chỉ rút 2 mm |
+| Bước gỡ chồng cuối cùng không phải nút thắt | Đúng với gần hết các tấm. Ngoại lệ là `set_000114` có 888 mảnh, hết giờ khi gần gỡ xong ở mức 91,3% |
+| Các kiểu lập kế hoạch bù được cho nhau | Không đáng kể. Ghép hai kiểu khác nhau chỉ hơn hai hạt giống của cùng một kiểu 0,1 tấm trên 86 |
+
+**Trần của cả cách ghép làn.** Nghiệm nới lỏng cho phép số đoạn tùy ý và mối nối hoàn hảo. Tính trên 100 tấm ngẫu nhiên trong 601 tấm còn cơ hội, rồi suy ra cho 1.000 tấm:
+
+| Mỗi tấm mất ở mối nối | Trung bình cao nhất có thể |
+|---:|---:|
+| 0 mm | 88,0% |
+| 50 mm | 87,3% |
+| 100 mm | 86,8% |
+| 150 mm | 86,6% |
+
+Bản hiện tại đạt 86,44%, ứng với mức mất khoảng 200 mm hoặc hơn. Vì vậy 87% cần mối nối gần như hoàn hảo, còn trên 88% phải có một cách xếp khác hẳn ghép làn. Đây là ước tính từ kế hoạch, chưa phải sơ đồ thật.
+
+### 2.9. Chưa thử
 
 Các mục này **chưa có kết quả**, không được nói là "đã thử và thất bại".
 
 | Hướng | Tình trạng |
 |---|---|
+| Đưa ghép làn sang chế độ vải một chiều của Hoàng | Mới ước lượng: ô lặp một chiều khít khoảng 84% trên 36 tấm |
 | Ô k bộ lặp với biên tuần hoàn thật | Chưa viết. Mới thử bản không có biên tuần hoàn |
 | Tháo một cửa sổ, nới rồi siết lại bằng bộ tách riêng | Chưa viết đúng dạng. D5 và ALNS chỉ gần giống |
 | Chia thời gian theo diện tích có thể thu được | Chưa thử |

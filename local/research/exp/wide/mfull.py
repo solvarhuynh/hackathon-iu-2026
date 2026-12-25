@@ -1,8 +1,9 @@
 """Whole contest solver, 116 s, 4 cores per sheet, several versions side by side on Modal.
   git archive HEAD engine | tar x -C .cache/ver/v4 ; build .cache/ver/<name>/nest with -static
-  MODAL_PROFILE=hoconlinea10 PYTHONUTF8=1 python -m modal run --detach local/research/exp/wide/mfull.py --out full.jsonl --versions v4,new --sheets holdout
+  modal-repo run local/research/exp/wide/mfull.py --out full.jsonl --versions v4,new --sheets holdout
   A version may carry its number of lane processes, new:8. MF_CPU sets the cores per sheet.
-Rows are written as they arrive, a second start only solves what is missing. Layouts go to the volume, /<run>/<version>/."""
+Rows are written as they arrive, a second start only solves what is missing. Layouts come back with the rows and land in
+.cache/plans/<run>/<version>/, a copy stays on the volume, so nothing is lost when the Modal account changes."""
 import json, os, time
 from pathlib import Path
 import modal
@@ -37,9 +38,10 @@ def solve(job):
     plan = core.solve(p, seconds, "auto", emit=emit); sec = time.monotonic() - begin
     text = json.dumps({"placements": plan}); st = check(p, read_placements(text)); n, m, gap = audit(data, json.loads(text))
     ok = st["valid"] and st["n"] == n and gap >= 1
-    os.makedirs(f"/vol/{tag}/{ver}", exist_ok=True); Path(f"/vol/{tag}/{ver}/{name}.json.gz").write_bytes(gzip.compress(text.encode())); vol.commit()
+    pack = gzip.compress(text.encode())
+    os.makedirs(f"/vol/{tag}/{ver}", exist_ok=True); Path(f"/vol/{tag}/{ver}/{name}.json.gz").write_bytes(pack); vol.commit()
     sys.path.remove(root)
-    return dict(file=name, ver=ver, n=n if ok else 0, valid=int(ok), area=p.area, seconds=round(sec, 2), gap=round(gap, 6), pieces=m, gains=gains)
+    return dict(pack=pack, file=name, ver=ver, n=n if ok else 0, valid=int(ok), area=p.area, seconds=round(sec, 2), gap=round(gap, 6), pieces=m, gains=gains)
 
 @app.local_entrypoint()
 def main(out: str, versions: str = "v4,new", sheets: str = "holdout", seconds: float = 116):
@@ -51,6 +53,8 @@ def main(out: str, versions: str = "v4,new", sheets: str = "holdout", seconds: f
     with open(f, "a", newline="\n") as h:
         for r in solve.map(jobs, order_outputs=False, return_exceptions=True):
             if isinstance(r, BaseException): print("FAILED", repr(r)[:300]); continue
+            q = ROOT / ".cache/plans" / out.removesuffix(".jsonl") / r["ver"].replace(":", "-") / f"{r['file']}.json.gz"
+            q.parent.mkdir(parents=True, exist_ok=True); q.write_bytes(r.pop("pack"))
             h.write(json.dumps(r) + "\n"); h.flush()
     print(len(jobs), "jobs", round(time.time() - t), "s"); report(f)
 

@@ -13,7 +13,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 .smooth { scroll-behavior: smooth; }
-html { scroll-padding-top: var(--bar); -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; }
 body {
   background: var(--mist);
   color: var(--ink);
@@ -46,19 +46,30 @@ body {
 
 main { display: grid; grid-template-columns: minmax(300px, 25vw) minmax(0, 1fr); }
 .stage { grid-area: 1 / 2; position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); height: calc(100dvh - var(--bar)); }
-.view { position: absolute; inset: 0; }
+.stage { display: flex; flex-direction: column; }
+.view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.view canvas, .cloth-view canvas { position: absolute; inset: 0; }
 .view canvas {
   display: block;
-  mask-image: linear-gradient(transparent, #000 5%, #000 85%, transparent 93%);
+  mask-image: linear-gradient(transparent, #000 5%, #000 92%, transparent);
 }
 .now {
-  position: absolute; inset: auto 24px 22px; display: flex; justify-content: center; gap: 10px;
+  min-height: 34px; padding: 4px 24px 12px; display: flex; justify-content: center; gap: 10px;
   font-size: 14px; line-height: 1.29; color: var(--slate); text-align: center; pointer-events: none;
 }
 .now strong { color: var(--ink); font-weight: 600; }
 
+.text + .text { margin-top: 12px; }
+.cloth { margin: 0 28px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+.cloth-head { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 1.29; color: var(--slate); }
+.cloth-head strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cloth-head span { text-align: right; }
+.cloth-view { position: relative; height: clamp(150px, 25vh, 290px); }
+
 .story { grid-area: 1 / 1; padding-left: var(--gutter); }
+/* Chừa thanh đầu trang bằng lề của mục. Đặt trên html thì nút trong thanh nhận phím Tab sẽ làm trang tự cuộn. */
 .step {
+  scroll-margin-top: var(--bar);
   position: relative; min-height: 100vh; padding: 48px 0 48px 26px;
   display: flex; flex-direction: column; justify-content: center;
 }
@@ -97,9 +108,14 @@ h2 { font-size: 28px; line-height: 1.14; letter-spacing: -0.01em; }
 @media (max-width: 899px) {
   :root { --gutter: 18px; }
   main { display: block; }
-  .stage { z-index: 2; height: 50vh; height: 50svh; background: var(--mist); border-bottom: 1px solid var(--hairline); }
-  .view canvas { mask-image: linear-gradient(transparent, #000 5%, #000 82%, transparent 92%); }
-  .now { bottom: 10px; inset-inline: 16px; }
+  .stage { z-index: 2; height: 58vh; height: 58svh; background: var(--mist); border-bottom: 1px solid var(--hairline); }
+  .view canvas { mask-image: linear-gradient(transparent, #000 5%, #000 92%, transparent); }
+  .now { min-height: 26px; padding: 2px 16px 6px; }
+  .cloth { margin: 0 var(--gutter); padding: 8px 0 6px; }
+  .cloth-head { font-size: 12px; flex-direction: column; gap: 1px; }
+  .cloth-head span { text-align: left; }
+  .wide { display: none; }
+  .cloth-view { height: 96px; }
   .now span { display: none; }
   .step { min-height: 62vh; min-height: 62svh; padding: 36px 16px 44px 22px; justify-content: flex-start; }
   .step .when::before { left: -28px; }
@@ -107,9 +123,9 @@ h2 { font-size: 28px; line-height: 1.14; letter-spacing: -0.01em; }
   h1 { font-size: 34px; }
   h2 { font-size: 24px; }
   .util { font-size: 56px; margin-top: 10px; }
-  html { scroll-padding-top: calc(var(--bar) + 50svh); }
+  .step { scroll-margin-top: calc(var(--bar) + 58svh); }
   .bar { gap: 10px; }
-  .days { margin: 0; flex: 1; }
+  .days { margin: 0; flex: 1; padding-left: 10px; mask-image: linear-gradient(90deg, transparent, #000 12px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .smooth { scroll-behavior: auto; }

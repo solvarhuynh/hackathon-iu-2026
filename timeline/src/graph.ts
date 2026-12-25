@@ -1,10 +1,13 @@
-// Tính đường nối và lộ trình của chấm chạy cho từng mục, từ danh sách khối đang hiện.
+// Tính đường nối và lộ trình chạy cho từng mục, từ danh sách khối đang hiện.
 import { COL, NODES, ROW, STEPS, isNew, stateAt } from "./data.ts";
 
 export type Pt = [number, number];
 export type Edge = { id: string; from: string; to: string; pts: Pt[]; outer: boolean; label?: { text: string; at: Pt } };
-/** `routes` lặp quanh phần lõi, `tour` là chấm chính đi trọn hệ thống. */
-export type Graph = { edges: Map<string, Edge>; routes: Edge[][]; tour: Edge[] };
+/**
+ * `walk` là một vòng chạy đi qua phần mới, theo đúng thứ tự các khối.
+ * `lead` khối đầu là đoạn hướng 1 chạy trước, chỉ có ở các mục hai hướng chạy cùng lúc.
+ */
+export type Graph = { edges: Map<string, Edge>; walk: string[]; lead: number };
 
 export const HALF_W = 1.15;
 export const HALF_D = 0.5;
@@ -87,46 +90,53 @@ export function graph(step: number): Graph {
     link("fix", "valid", [left("fix"), [0, JOIN], top("valid")]);
   }
 
-  const walk = (ids: string[]) =>
-    ids.slice(1).map((id, i) => {
-      const edge = edges.get(`${ids[i]}>${id}`);
-      if (!edge) throw Error(`Thiếu đường nối ${ids[i]} > ${id} ở mục ${step}`);
-      return edge;
-    });
-
-  const routes: Edge[][] = [];
-  let tour: Edge[];
-  const out = [last, "ticket", "phone", "view", "done", "track", "end"];
-  const intro = ["start", "data", ...(first === "init" ? ["init"] : []), "place", "valid", "keep"];
-  const exit = out.slice(0, 2);
-  if (!has("time")) {
-    tour = walk([...intro, ...out.slice(1)]);
-    routes.push(walk([...intro.slice(1), "ticket"]));
-  } else {
-    // Khối vừa thêm được chạy trước, rồi tới hai cách dựng nháp khác.
-    const fresh = drafts.filter((id) => isNew(at(id), step));
-    const order = [...fresh, ...drafts.filter((id) => !fresh.includes(id)).reverse()].slice(0, 3);
-    const laps = (drafts.length ? order : ["place"]).map((id, i) => {
-      const body = id === "place" ? ["place"] : [id, ...press];
-      return ["time", "redo", ...body, "valid", ...(i % 2 ? [] : ["keep"]), "time"];
-    });
-    const loops = laps.flatMap(walk);
-    tour = [...loops, ...walk(out), ...walk([...intro, "time"])];
-    routes.push([...loops, ...walk(exit), ...walk([...intro.slice(1), "time"])]);
+  // Mỗi mục chỉ có một lộ trình, đi qua phần vừa thêm.
+  let walk: string[];
+  let lead = 0;
+  if (!has("time")) walk = ["data", "place", "valid", "keep"];
+  else if (lanes.length) {
+    const old = ["time", "redo", "alns", ...press, "valid", "keep"];
+    lead = old.length;
+    walk = [...old, "time", ...lanes, "valid", "keep"];
   }
-  if (lanes.length) {
-    const lap = ["time", ...lanes, "valid", "keep", "time"];
-    routes.push(walk(lap));
-  }
-  return { edges, routes, tour };
+  else if (drafts.length) {
+    const fresh = drafts.find((id) => isNew(at(id), step)) ?? (has("alns") ? "alns" : "draft");
+    walk = ["time", "redo", fresh, ...press, "valid", "keep"];
+  } else walk = ["data", ...(first === "init" ? ["init"] : []), "place", "valid", "keep", "time", "redo"];
+  walk.slice(1).forEach((id, i) => {
+    if (!edges.has(`${walk[i]}>${id}`)) throw Error(`Thiếu đường nối ${walk[i]} > ${id} ở mục ${step}`);
+  });
+  return { edges, walk, lead };
 }
+
+/** Nền của hai hướng. Bên phải khoét một góc cho đường "Không" vòng qua. */
+export const ZONES: { title: string; notes: [number, string][]; at: Pt; pts: Pt[] }[] = (() => {
+  const out = 2 * COL + HALF_W + 0.75;
+  const near = COL - HALF_W - 0.25;
+  const z0 = -0.6 * ROW - HALF_D - 0.45;
+  const z1 = 7.8 * ROW + HALF_D + 0.45;
+  return [
+    {
+      title: "Hướng 1",
+      notes: [[17, "Dựng nháp rồi nén\nvẫn chạy như cũ"], [19, "Dựng nháp rồi nén\ngiây 0 đến khoảng 45"]],
+      at: [-COL, 5.1 * ROW],
+      pts: [[-out, z0], [-near, z0], [-near, z1], [-out, z1]],
+    },
+    {
+      title: "Hướng 2",
+      notes: [[17, "Ghép làn\nchạy cùng lúc"], [19, "Ghép làn\ngiây 4 đến hết giờ"]],
+      at: [COL + 0.55, 5.1 * ROW],
+      pts: [[near, z0], [out, z0], [out, z1], [near, z1], [near, 7.05 * ROW], [2.5, 7.05 * ROW], [2.5, 3.4 * ROW], [near, 3.4 * ROW]],
+    },
+  ];
+})();
 
 /** Khung cần nhìn thấy: phần lõi của mục đó. */
 export function frame(step: number) {
-  const core = NODES.filter((n) => !n.outer && stateAt(n, step));
+  const core = NODES.filter((n) => stateAt(n, step) && (!n.outer || GRAPHS[step].walk.includes(n.id)));
   const xs = core.map((n) => n.x);
   const zs = core.map((n) => n.z);
-  const pad = Math.max(...xs) - Math.min(...xs) > 8 ? 1.7 : 1.3;
+  const pad = GRAPHS[step].lead ? 2.1 : Math.max(...xs) - Math.min(...xs) > 8 ? 1.7 : 1.3;
   return {
     x0: Math.min(...xs, -1.6) - pad,
     x1: Math.max(...xs, 1.6) + pad,

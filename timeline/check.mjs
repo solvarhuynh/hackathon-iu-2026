@@ -55,6 +55,40 @@ STEPS.forEach((step, i) => {
 for (const n of NODES)
   if (!STEPS.some((_, i) => stateAt(n, i))) problems.push(`khối ${n.id} không xuất hiện ở mục nào`);
 
+// Mỗi hướng tìm ra bao nhiêu bộ. Chế độ 40 trong nhật ký là hướng 2.
+const logs = new Map();
+STEPS.forEach((step, i) => {
+  if (!step.race) return;
+  const { ground, one, two, log, ver } = step.race;
+  if (!logs.has(log)) logs.set(log, readFileSync(root + log, "utf8").trim().split(/\r?\n/).map((l) => JSON.parse(l)));
+  const used = new Map(logs.get(log).filter((r) => area.has(r.file) && (!ver || r.ver === ver)).map((r) => [r.file, r]));
+  const split = (r) => {
+    let had = 0;
+    const sum = [0, 0];
+    for (const [, n, mode] of r.gains) {
+      sum[mode === 40 ? 1 : 0] += n - had;
+      had = n;
+    }
+    return sum;
+  };
+  const name = `${i}. ${step.name}`;
+  same(`${name}, số bộ hướng 1 trên tấm mẫu`, ground, split(used.get("set_000573"))[0], 0);
+  if (one === undefined) return;
+  same(`${name}, số tấm trong nhật ký`, 200, used.size, 0);
+  const total = [...used.values()].map(split).reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
+  same(`${name}, hướng 1`, one, total[0], 0);
+  same(`${name}, hướng 2`, two, total[1], 0);
+  same(`${name}, tổng hai hướng`, one + two, step.kits, 0);
+});
+
+// Trên tấm mẫu, sơ đồ mô phỏng của mỗi mục phải có đúng số bộ mà CSV của mục đó ghi.
+const { name: sample, sims } = JSON.parse(readFileSync(new URL("src/sheets.json", import.meta.url), "utf8"));
+STEPS.forEach((step, i) => {
+  const key = step.branch ? "branch" : Math.max(...Object.keys(sims).map(Number).filter((k) => k <= i));
+  const row = rows(step.source).find((r) => r.file === `set_000${sample}`);
+  same(`${step.name}, số bộ trên tấm mẫu (sơ đồ ${key})`, sims[key].kits, Number(row[step.source.n]), 0);
+});
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);

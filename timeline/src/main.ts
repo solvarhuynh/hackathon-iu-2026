@@ -2,7 +2,8 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import { LATEST, NODES, STEPS, stateAt } from "./data.ts";
 import { outline } from "./graph.ts";
-import { Stage } from "./scene.ts";
+import { Stage, actOf, type Beat } from "./scene.ts";
+import { SHEET_NAME, Sheet, groundOf, simOf } from "./sheet.ts";
 
 const num = (v: number, digits = 2) => v.toLocaleString("vi-VN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -24,8 +25,9 @@ hero.dataset.overview = "1";
 const latest = STEPS[LATEST];
 hero.append(
   el("h1", "", `Xếp kín ${num(latest.util)}% tấm vải`),
-  el("p", "text", `Bản đầu chỉ dùng được ${num(STEPS[0].util)}%. Lướt xuống để xem mỗi thí nghiệm thêm gì vào bộ giải. Khối xanh là phần vừa thêm hoặc vừa đổi.`),
-  el("p", "meta", "Đo trên cùng 200 tấm vải công khai, mỗi tấm 6 × 1,5 m."),
+  el("p", "text", `Bản đầu chỉ dùng được ${num(STEPS[0].util)}%. Lướt xuống để xem mỗi thí nghiệm thêm gì vào bộ giải. Khối xanh là phần vừa thêm hoặc vừa đổi. Tấm vải bên dưới xếp theo khối đang sáng.`),
+  el("p", "text", "Hiện có hai hướng chạy cùng lúc. Hướng 1 dựng nháp rồi nén, hướng 2 ghép làn. Hướng nào thêm được bộ trước thì giữ sơ đồ của hướng đó."),
+  el("p", "meta", "Đo trên cùng 200 tấm vải công khai, mỗi tấm 6 × 1,5 m. Sơ đồ trên tấm mẫu là kết quả thật của bộ giải, còn thứ tự đặt và bước ép chỉ là mô phỏng."),
 );
 story.append(hero);
 
@@ -57,6 +59,10 @@ STEPS.forEach((step, i) => {
     facts.append(row);
   };
   fact("Số bộ xếp được", num(step.kits, 0));
+  if (step.race?.one) {
+    fact("Hướng 1 tìm ra", num(step.race.one, 0));
+    fact("Hướng 2 tìm thêm", num(step.race.two!, 0));
+  }
   fact("Vải thừa", `${num(step.waste, 1)} m²`);
   if (step.seconds) fact("Thời gian mỗi tấm", `${step.seconds} giây`);
 
@@ -79,27 +85,134 @@ STEPS.forEach((step, i) => {
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let stage: Stage | null = null;
+let sheet: Sheet | null = null;
+const clothN = document.querySelector<HTMLElement>("#cloth-n")!;
+const clothNote = document.querySelector<HTMLElement>("#cloth-note")!;
 let shown = LATEST;
 
+let current: HTMLElement | null = null;
+/** Khối đang được rê chuột, ưu tiên hơn khối đang chạy. */
+let pointed: string | null = null;
+let settle = 0;
+
 function mark(section: HTMLElement) {
-  shown = Number(section.dataset.step);
+  if (section === current) return;
+  const first = !current;
+  current = section;
+  const step = Number(section.dataset.step);
   const overview = section.dataset.overview === "1";
-  stage?.show(shown, overview);
+  // Lướt nhanh qua nhiều mục thì chỉ dựng lại sơ đồ ở mục dừng lại.
+  stage?.halt();
+  tell("", "");
+  clear();
+  clearTimeout(settle);
+  settle = setTimeout(
+    () => {
+      shown = step;
+      stage?.show(step, overview);
+      lay();
+    },
+    first ? 0 : 200,
+  );
   for (const s of story.children) s.classList.toggle("on", s === section);
-  const day = overview ? "" : STEPS[shown].date.slice(0, 5);
+  const day = overview ? "" : STEPS[step].date.slice(0, 5);
   for (const a of days.querySelectorAll("a")) {
     if (a.dataset.day === day) {
       a.setAttribute("aria-current", "true");
-      if (days.scrollWidth > days.clientWidth) days.scrollLeft = a.offsetLeft - days.clientWidth / 2;
+      if (days.scrollWidth > days.clientWidth) days.scrollLeft = a.offsetLeft - days.offsetLeft - (days.clientWidth - a.offsetWidth) / 2;
     } else a.removeAttribute("aria-current");
+  }
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const count = (kits: number, util: number) => `${kits} bộ, dùng ${num(util)}% vải`;
+
+/** Sang mục khác thì tấm vải trắng lại, chờ hướng đang chạy xếp vào. */
+function clear() {
+  if (!stage?.running) return;
+  sheet?.set({ fill: 0, extra: 0, scan: -1, flash: 0 });
+  clothN.textContent = "Tấm vải trống";
+}
+
+/** Vào một mục: tấm trắng nếu đang chạy, sơ đồ cuối cùng nếu đã dừng. */
+function lay() {
+  if (!sheet) return;
+  const { sim } = simOf(shown);
+  sheet.use(sim);
+  if (stage!.running) clear();
+  else {
+    sheet.set({ fill: 1, extra: 0, scan: -1, flash: 0 });
+    clothN.textContent = count(sim.kits, sim.util);
+  }
+  note();
+}
+
+function note() {
+  const { sim, before, from } = simOf(shown);
+  clothNote.textContent = `Tấm mẫu ${SHEET_NAME}`;
+  if (current === hero) clothNote.append(", sơ đồ tốt nhất hiện có");
+  else if (from !== shown) clothNote.append(", dùng lại sơ đồ", el("span", "wide", ` của bước ${STEPS[from].name}`));
+  else if (before) clothNote.append(`, hơn bước trước ${sim.kits - before.kits} bộ`);
+}
+
+/** Tấm vải làm đúng việc của khối đang sáng. */
+function play({ id, act, t, index, walk, lead }: Beat) {
+  if (!pointed) {
+    if (act === "lead") tell("Hướng 1 chạy trước", "Vẫn dựng nháp rồi nén, cho ngay một sơ đồ để giữ.");
+    else say(id);
+  }
+  if (!sheet) return;
+  const { sim, before } = simOf(shown);
+  const ground = lead ? groundOf(shown)! : null;
+  const placing = (s: typeof sim, part: number) => `${num(Math.round(part * s.pieces.length), 0)}/${num(s.pieces.length, 0)} mảnh`;
+  if (act === "lead") {
+    const fill = clamp01(t / 0.8);
+    sheet.use(ground!);
+    sheet.set({ fill, extra: 0, scan: -1, flash: 0 });
+    clothN.textContent = fill < 1 ? `Hướng 1 đang xếp ${placing(ground!, fill)}` : `Hướng 1 giữ ${count(ground!.kits, ground!.util)}`;
+    return;
+  }
+  if (act === "plan") {
+    if (walk.slice(lead, index).some((x) => actOf(x) === "build")) return;
+    if (ground) clothN.textContent = `Đang giữ ${ground.kits} bộ của hướng 1`;
+    else clear();
+    return;
+  }
+  const held = ground ?? before;
+  const added = held ? sim.kits - held.kits : 0;
+  sheet.use(sim, added ? held!.kits : Infinity);
+  // Nháp chỉ dài hơn tấm khi trong lộ trình có bước ép nó về.
+  const presses = walk.slice(lead).filter((x) => actOf(x) === "press");
+  const long = presses.length ? 0.06 : 0;
+  if (act === "build") {
+    sheet.set({ fill: t, extra: long, scan: -1, flash: 0 });
+    clothN.textContent = `${lead ? "Hướng 2 đang" : "Đang"} xếp ${placing(sim, t)}`;
+  } else if (act === "press") {
+    const ease = t * t * (3 - 2 * t);
+    const left = 1 - (presses.indexOf(id) + ease) / presses.length;
+    sheet.set({ fill: 1, extra: long * left, scan: -1, flash: 0 });
+    clothN.textContent = `Nháp còn dài hơn tấm ${num(6000 * long * left, 0)} mm`;
+  } else if (act === "check") {
+    sheet.set({ fill: 1, extra: 0, scan: t < 1 ? t : -1, flash: 0 });
+    clothN.textContent = "Đang kiểm tra khe giữa các mảnh";
+  } else {
+    sheet.set({ fill: 1, extra: 0, scan: -1, flash: added ? clamp01(Math.sin(Math.PI * t) * 3) : 0 });
+    clothN.textContent = count(sim.kits, sim.util);
+    if (added && t < 1) clothNote.textContent = `Phần màu cam là ${added} bộ ${lead ? "hướng 2 tìm thêm" : "thêm được"}`;
+    else if (added) note();
   }
 }
 
 function say(id: string | null) {
   const node = NODES.find((n) => n.id === id);
   const state = node && stateAt(node, shown);
-  if (!state) return;
-  now.replaceChildren(el("strong", "", state.label), el("span", "", state.hint));
+  if (state) tell(state.label, state.hint);
+}
+let told = "";
+function tell(title: string, hint: string) {
+  if (title + hint === told) return;
+  told = title + hint;
+  now.replaceChildren(el("strong", "", title), el("span", "", hint));
 }
 
 function setRun(on: boolean) {
@@ -111,9 +224,18 @@ function setRun(on: boolean) {
 await Promise.all([600, 500].map((w) => document.fonts.load(`${w} 20px "Inter Variable"`, "Xếp rập đủ bộ ữ").catch(() => [])));
 try {
   stage = new Stage(view, calm);
-  stage.onNode = say;
+  stage.onNode = (id) => {
+    pointed = id;
+    say(id);
+  };
+  stage.onBeat = play;
+  sheet = new Sheet(document.querySelector<HTMLElement>("#cloth")!);
   setRun(!calm);
-  run.addEventListener("click", () => setRun(!stage!.running));
+  run.addEventListener("click", () => {
+    setRun(!stage!.running);
+    // Dừng đúng lúc tấm còn trắng thì hiện sơ đồ cuối, không để người xem nhìn tấm trống.
+    if (!stage!.running && sheet!.empty) lay();
+  });
 } catch {
   // Không có WebGL: hiện luồng xử lý dạng chữ ngay trong từng mục.
   document.documentElement.classList.add("plain");

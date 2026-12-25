@@ -1,5 +1,5 @@
 """Paired screening of lane-search builds on Modal CPUs, one core per run, 100 at a time.
-  MODAL_PROFILE=hoconlinea10 PYTHONUTF8=1 python -m modal run local/research/exp/wide/mbench.py \
+  modal-repo run local/research/exp/wide/mbench.py \
      --out run.jsonl --seconds 30 --seeds 1,2,4,6 --sheets all.txt --conf "v4=nest-s;new=nest-s2:LANE_X=1,LANE_Y=2"
 Binaries are static builds in .cache/bin. Every layout is verified with geometry.check."""
 import json, time
@@ -26,7 +26,7 @@ def run(job):
     data, _ = core.encode(p, 40, 1.0, float(env.get("STEP", 4)), (), seed, sec, (), target)
     t = time.monotonic(); r = subprocess.run([exe], input=data, capture_output=True, text=True, env={**os.environ, **env}, timeout=sec + float(env.get("EXTRA", 60)))
     row = dict(file=f, target=target, seed=seed, conf=name, sec=round(time.monotonic() - t, 2), ok=0, used=None, evals=None)
-    if env.get("GRAB"): row["log"] = [l for l in r.stderr.split("\n") if l.startswith(env["GRAB"])]
+    if env.get("GRAB"): row["log"] = [l for l in r.stderr.split("\n") if l.startswith(tuple(env["GRAB"].split("+")))]
     if r.returncode or not r.stdout: row["err"] = r.returncode; return row
     head = r.stdout.split("\n", 1)[0].split(); row["used"], row["evals"] = round(float(head[1]), 1), int(head[4])
     if int(head[0]):

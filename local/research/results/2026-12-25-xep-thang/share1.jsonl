@@ -1,0 +1,258 @@
+{"file": "set_000499", "target": 7, "seed": 1, "conf": "share", "ok": 1, "used": 5999.9657, "low": 6070.12, "sec": 6.0, "meets": []}
+{"file": "set_000499", "target": 7, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96698, "low": 6111.81, "sec": 6.7, "meets": []}
+{"file": "set_000499", "target": 7, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6039.81, "sec": 6.6, "meets": []}
+{"file": "set_000065", "target": 15, "seed": 1, "conf": "share", "ok": 1, "used": 5860.87287, "low": 5861.01, "sec": 7.1, "meets": []}
+{"file": "set_000065", "target": 15, "seed": 1, "conf": "alone", "ok": 1, "used": 5878.96469, "low": 5878.47, "sec": 7.3, "meets": []}
+{"file": "set_000105", "target": 24, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96773, "low": 6022.62, "sec": 8.4, "meets": []}
+{"file": "set_000105", "target": 24, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96488, "low": 6023.53, "sec": 8.3, "meets": []}
+{"file": "set_000065", "target": 15, "seed": 1, "conf": "old", "ok": 1, "used": 5875.34783, "low": 5873.89, "sec": 7.7, "meets": []}
+{"file": "set_000105", "target": 24, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96178, "low": 6026.4, "sec": 8.6, "meets": []}
+{"file": "set_000223", "target": 10, "seed": 1, "conf": "share", "ok": 1, "used": 5999.95823, "low": 6072.52, "sec": 8.6, "meets": []}
+{"file": "set_000902", "target": 16, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6045.7, "sec": 12.1, "meets": []}
+{"file": "set_000702", "target": 19, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97741, "low": 6060.73, "sec": 9.9, "meets": []}
+{"file": "set_000902", "target": 16, "seed": 1, "conf": "share", "ok": 1, "used": 5999.9675, "low": 6065.2, "sec": 12.8, "meets": []}
+{"file": "set_000355", "target": 20, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96649, "low": 6030.24, "sec": 8.7, "meets": []}
+{"file": "set_000498", "target": 14, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6062.45, "sec": 12.3, "meets": []}
+{"file": "set_000498", "target": 14, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6050.34, "sec": 12.7, "meets": []}
+{"file": "set_000157", "target": 12, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96602, "low": 6105.48, "sec": 8.5, "meets": []}
+{"file": "set_000156", "target": 14, "seed": 1, "conf": "old", "ok": 1, "used": 5977.81961, "low": 5977.18, "sec": 8.4, "meets": []}
+{"file": "set_000156", "target": 14, "seed": 1, "conf": "share", "ok": 1, "used": 5976.3495, "low": 5976.74, "sec": 8.7, "meets": []}
+{"file": "set_000272", "target": 16, "seed": 1, "conf": "share", "ok": 1, "used": 5940.90918, "low": 5941.71, "sec": 7.3, "meets": []}
+{"file": "set_000272", "target": 16, "seed": 1, "conf": "alone", "ok": 1, "used": 5982.81618, "low": 5930.41, "sec": 7.8, "meets": []}
+{"file": "set_000702", "target": 19, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96463, "low": 6048.48, "sec": 11.8, "meets": []}
+{"file": "set_000498", "target": 14, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97041, "low": 6068.08, "sec": 13.2, "meets": []}
+{"file": "set_000902", "target": 16, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97354, "low": 6074.24, "sec": 14.1, "meets": []}
+{"file": "set_000223", "target": 10, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96409, "low": 6052.55, "sec": 13.0, "meets": []}
+{"file": "set_000227", "target": 14, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96481, "low": 6000.83, "sec": 11.5, "meets": []}
+{"file": "set_000702", "target": 19, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96513, "low": 6015.69, "sec": 11.8, "meets": []}
+{"file": "set_000064", "target": 13, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96506, "low": 6072.66, "sec": 8.9, "meets": []}
+{"file": "set_000272", "target": 16, "seed": 1, "conf": "old", "ok": 1, "used": 5979.39425, "low": 5976.3, "sec": 8.2, "meets": []}
+{"file": "set_000223", "target": 10, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6083.26, "sec": 13.2, "meets": []}
+{"file": "set_000525", "target": 14, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6108.1, "sec": 7.5, "meets": []}
+{"file": "set_000227", "target": 14, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96374, "low": 6011.66, "sec": 11.6, "meets": []}
+{"file": "set_000227", "target": 14, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6005.8, "sec": 11.8, "meets": []}
+{"file": "set_000525", "target": 14, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6118.68, "sec": 7.8, "meets": []}
+{"file": "set_000355", "target": 20, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96503, "low": 6019.17, "sec": 12.1, "meets": []}
+{"file": "set_000830", "target": 12, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96502, "low": 6098.18, "sec": 7.9, "meets": []}
+{"file": "set_000157", "target": 12, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97008, "low": 6078.28, "sec": 11.6, "meets": []}
+{"file": "set_000830", "target": 12, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96501, "low": 6034.89, "sec": 8.0, "meets": []}
+{"file": "set_000525", "target": 14, "seed": 1, "conf": "old", "ok": 1, "used": 5999.94464, "low": 6118.48, "sec": 7.9, "meets": []}
+{"file": "set_000157", "target": 12, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97682, "low": 6060.1, "sec": 11.9, "meets": []}
+{"file": "set_000156", "target": 14, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6001.14, "sec": 11.8, "meets": []}
+{"file": "set_000369", "target": 18, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96657, "low": 6052.13, "sec": 7.7, "meets": []}
+{"file": "set_000830", "target": 12, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97834, "low": 6065.32, "sec": 8.3, "meets": []}
+{"file": "set_000369", "target": 18, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97258, "low": 6048.63, "sec": 8.0, "meets": []}
+{"file": "set_000064", "target": 13, "seed": 1, "conf": "alone", "ok": 1, "used": 5983.50302, "low": 5981.28, "sec": 11.9, "meets": []}
+{"file": "set_000355", "target": 20, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96595, "low": 6014.66, "sec": 12.8, "meets": []}
+{"file": "set_000064", "target": 13, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6021.99, "sec": 11.8, "meets": []}
+{"file": "set_000831", "target": 22, "seed": 1, "conf": "alone", "ok": 1, "used": 5990.37161, "low": 5991.12, "sec": 8.2, "meets": []}
+{"file": "set_000831", "target": 22, "seed": 1, "conf": "old", "ok": 1, "used": 5977.47147, "low": 5978.23, "sec": 7.9, "meets": []}
+{"file": "set_000831", "target": 22, "seed": 1, "conf": "share", "ok": 1, "used": 5979.09499, "low": 5979.58, "sec": 8.3, "meets": []}
+{"file": "set_000369", "target": 18, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96899, "low": 6057.94, "sec": 10.2, "meets": []}
+{"file": "set_000318", "target": 19, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6006.89, "sec": 6.6, "meets": []}
+{"file": "set_000318", "target": 19, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96296, "low": 6036.11, "sec": 7.1, "meets": []}
+{"file": "set_000318", "target": 19, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6039.11, "sec": 7.6, "meets": []}
+{"file": "set_000684", "target": 8, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97432, "low": 6093.04, "sec": 12.3, "meets": []}
+{"file": "set_000684", "target": 8, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6118.22, "sec": 11.9, "meets": []}
+{"file": "set_000684", "target": 8, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97772, "low": 6065.26, "sec": 11.8, "meets": []}
+{"file": "set_000054", "target": 24, "seed": 1, "conf": "share", "ok": 1, "used": 5953.56566, "low": 5954.2, "sec": 8.5, "meets": []}
+{"file": "set_000979", "target": 21, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97395, "low": 6052.74, "sec": 12.0, "meets": []}
+{"file": "set_000979", "target": 21, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96667, "low": 6065.52, "sec": 12.1, "meets": []}
+{"file": "set_000726", "target": 20, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97385, "low": 6053.55, "sec": 10.2, "meets": []}
+{"file": "set_000875", "target": 17, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6028.87, "sec": 8.8, "meets": []}
+{"file": "set_000875", "target": 17, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96491, "low": 6003.96, "sec": 8.7, "meets": []}
+{"file": "set_000875", "target": 17, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96502, "low": 6034.33, "sec": 9.2, "meets": []}
+{"file": "set_000726", "target": 20, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96666, "low": 6018.91, "sec": 11.7, "meets": []}
+{"file": "set_000979", "target": 21, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96638, "low": 6056.03, "sec": 13.8, "meets": []}
+{"file": "set_000726", "target": 20, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96508, "low": 6030.19, "sec": 11.7, "meets": []}
+{"file": "set_000067", "target": 11, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96514, "low": 6084.11, "sec": 14.3, "meets": []}
+{"file": "set_000054", "target": 24, "seed": 1, "conf": "alone", "ok": 1, "used": 5911.32318, "low": 5909.79, "sec": 11.5, "meets": []}
+{"file": "set_000878", "target": 17, "seed": 1, "conf": "share", "ok": 1, "used": 5999.98283, "low": 6076.97, "sec": 14.1, "meets": []}
+{"file": "set_000602", "target": 18, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97109, "low": 6021.67, "sec": 8.9, "meets": []}
+{"file": "set_000658", "target": 23, "seed": 1, "conf": "share", "ok": 1, "used": 5999.98441, "low": 6016.87, "sec": 11.8, "meets": []}
+{"file": "set_000480", "target": 9, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97462, "low": 6098.69, "sec": 14.6, "meets": []}
+{"file": "set_000342", "target": 21, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96649, "low": 6009.89, "sec": 14.0, "meets": []}
+{"file": "set_000054", "target": 24, "seed": 1, "conf": "old", "ok": 1, "used": 5869.06738, "low": 5861.25, "sec": 12.3, "meets": []}
+{"file": "set_000685", "target": 9, "seed": 1, "conf": "alone", "ok": 1, "used": 5980.28714, "low": 5980.14, "sec": 11.4, "meets": []}
+{"file": "set_000685", "target": 9, "seed": 1, "conf": "old", "ok": 1, "used": 5959.56567, "low": 5958.66, "sec": 11.3, "meets": []}
+{"file": "set_000685", "target": 9, "seed": 1, "conf": "share", "ok": 1, "used": 5999.95403, "low": 6018.36, "sec": 11.7, "meets": []}
+{"file": "set_000305", "target": 21, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96518, "low": 6028.39, "sec": 13.4, "meets": []}
+{"file": "set_000305", "target": 21, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96823, "low": 6076.31, "sec": 13.7, "meets": []}
+{"file": "set_000995", "target": 10, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000995", "target": 10, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 1 best 6129.33 worst 6129.33 t 13.0056", "meeting 1 guests 2 best 6076.83 worst 6119.33 t 17.9982", "meeting 2 guests 3 best 6066.83 worst 6066.83 t 23.5556", "meeting 0 guests 4 best 6066.36 worst 6129.33 t 18.4338", "meeting 1 guests 4 best 6066.83 worst 6119.33 t 22.1608", "meeting 0 guests 2 best 6076.83 worst 6129.33 t 13.7069"]}
+{"file": "set_000995", "target": 10, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000305", "target": 21, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97419, "low": 6087.76, "sec": 15.3, "meets": []}
+{"file": "set_000658", "target": 23, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97171, "low": 6040.84, "sec": 14.6, "meets": []}
+{"file": "set_000342", "target": 21, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96522, "low": 6029.27, "sec": 16.4, "meets": []}
+{"file": "set_000536", "target": 6, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000658", "target": 23, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96532, "low": 6011.31, "sec": 14.7, "meets": []}
+{"file": "set_000602", "target": 18, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.9568, "low": 5964.28, "sec": 13.9, "meets": []}
+{"file": "set_000536", "target": 6, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 2 best 6163.5 worst 6220.76 t 12.8315", "meeting 1 guests 4 best 6153.5 worst 6163.5 t 17.9869", "meeting 2 guests 4 best 6143.5 worst 6153.5 t 21.9382", "meeting 0 guests 2 best 6163.5 worst 6220.76 t 12.9852", "meeting 1 guests 4 best 6153.5 worst 6163.5 t 17.8267", "meeting 2 guests 4 best 6143.5 worst 6153.5 t 22.0666"]}
+{"file": "set_000536", "target": 6, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000686", "target": 19, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96506, "low": 6021.73, "sec": 8.0, "meets": []}
+{"file": "set_000686", "target": 19, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96532, "low": 6008.83, "sec": 8.3, "meets": []}
+{"file": "set_000415", "target": 11, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97234, "low": 6026.07, "sec": 13.0, "meets": []}
+{"file": "set_000861", "target": 22, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000998", "target": 22, "seed": 1, "conf": "old", "ok": 1, "used": 5990.7501, "low": 5985.83, "sec": 8.4, "meets": []}
+{"file": "set_000861", "target": 22, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000861", "target": 22, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 3 best 6117.61 worst 6192.09 t 13.2184", "meeting 1 guests 4 best 6083.59 worst 6117.61 t 18.0724", "meeting 2 guests 4 best 6073.37 worst 6083.59 t 22.0034", "meeting 0 guests 4 best 6083.59 worst 6192.09 t 13.8255", "meeting 1 guests 4 best 6083.59 worst 6117.61 t 18.0631", "meeting 2 guests 4 best 6073.37 worst 6083.59 t 21.961"]}
+{"file": "set_000686", "target": 19, "seed": 1, "conf": "old", "ok": 1, "used": 5999.95209, "low": 6006.03, "sec": 8.4, "meets": []}
+{"file": "set_000067", "target": 11, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96573, "low": 6100.42, "sec": 20.7, "meets": ["meeting 0 guests 3 best 6108.53 worst 6141.5 t 13.2647"]}
+{"file": "set_000067", "target": 11, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96942, "low": 6076.55, "sec": 21.2, "meets": []}
+{"file": "set_000376", "target": 39, "seed": 1, "conf": "alone", "ok": 1, "used": 5993.52102, "low": 5994.51, "sec": 7.3, "meets": []}
+{"file": "set_000602", "target": 18, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 5905.09, "sec": 15.9, "meets": ["meeting 0 guests 1 best 5945.09 worst 5945.09 t 13.2938"]}
+{"file": "set_000998", "target": 22, "seed": 1, "conf": "alone", "ok": 1, "used": 5959.5451, "low": 5899.16, "sec": 11.7, "meets": []}
+{"file": "set_000342", "target": 21, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97548, "low": 6027.7, "sec": 20.6, "meets": ["meeting 0 guests 4 best 6043.58 worst 6077.71 t 16.9105"]}
+{"file": "set_000376", "target": 39, "seed": 1, "conf": "share", "ok": 1, "used": 5999.9651, "low": 6017.4, "sec": 7.9, "meets": []}
+{"file": "set_000480", "target": 9, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97884, "low": 6068.79, "sec": 22.1, "meets": ["meeting 0 guests 4 best 6120.06 worst 6199.29 t 14.3194", "meeting 1 guests 4 best 6079.89 worst 6142.65 t 21.4647"]}
+{"file": "set_000040", "target": 8, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97009, "low": 6073.59, "sec": 8.7, "meets": []}
+{"file": "set_000998", "target": 22, "seed": 1, "conf": "share", "ok": 1, "used": 5913.35536, "low": 5906.13, "sec": 12.4, "meets": []}
+{"file": "set_000376", "target": 39, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96479, "low": 6010.8, "sec": 8.5, "meets": []}
+{"file": "set_000605", "target": 20, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96503, "low": 6028.26, "sec": 8.6, "meets": []}
+{"file": "set_000959", "target": 24, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97701, "low": 6051.24, "sec": 9.0, "meets": []}
+{"file": "set_000605", "target": 20, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96775, "low": 6059.91, "sec": 8.4, "meets": []}
+{"file": "set_000586", "target": 17, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6053.82, "sec": 8.3, "meets": []}
+{"file": "set_000586", "target": 17, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96501, "low": 6058.49, "sec": 8.5, "meets": []}
+{"file": "set_000275", "target": 15, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96851, "low": 6079.28, "sec": 12.0, "meets": []}
+{"file": "set_000605", "target": 20, "seed": 1, "conf": "share", "ok": 1, "used": 5999.98165, "low": 6039.07, "sec": 9.0, "meets": []}
+{"file": "set_000415", "target": 11, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97561, "low": 6066.06, "sec": 14.7, "meets": []}
+{"file": "set_000275", "target": 15, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96873, "low": 6048.4, "sec": 12.2, "meets": []}
+{"file": "set_000586", "target": 17, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97299, "low": 6043.45, "sec": 8.7, "meets": []}
+{"file": "set_000275", "target": 15, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6069.48, "sec": 12.6, "meets": []}
+{"file": "set_000040", "target": 8, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96679, "low": 6029.84, "sec": 11.7, "meets": []}
+{"file": "set_000480", "target": 9, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000040", "target": 8, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.98284, "low": 6054.84, "sec": 12.0, "meets": []}
+{"file": "set_000878", "target": 17, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000878", "target": 17, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000415", "target": 11, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97362, "low": 6051.74, "sec": 19.1, "meets": ["meeting 0 guests 4 best 6066.75 worst 6089.34 t 17.6243"]}
+{"file": "set_000959", "target": 24, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97615, "low": 6030.25, "sec": 11.8, "meets": []}
+{"file": "set_000773", "target": 15, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.8983, "low": 6017.82, "sec": 7.3, "meets": []}
+{"file": "set_000239", "target": 36, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6050.54, "sec": 7.1, "meets": []}
+{"file": "set_000773", "target": 15, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97613, "low": 6048.83, "sec": 7.6, "meets": []}
+{"file": "set_000773", "target": 15, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97984, "low": 6015.34, "sec": 7.8, "meets": []}
+{"file": "set_000959", "target": 24, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96579, "low": 5999.96, "sec": 13.1, "meets": []}
+{"file": "set_000239", "target": 36, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97637, "low": 6057.12, "sec": 8.1, "meets": []}
+{"file": "set_000239", "target": 36, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97967, "low": 6051.57, "sec": 8.3, "meets": []}
+{"file": "set_000328", "target": 14, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97022, "low": 6097.84, "sec": 9.0, "meets": []}
+{"file": "set_000304", "target": 17, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6027.77, "sec": 7.6, "meets": []}
+{"file": "set_000304", "target": 17, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96532, "low": 6021.42, "sec": 7.7, "meets": []}
+{"file": "set_000304", "target": 17, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96364, "low": 5988.07, "sec": 7.6, "meets": []}
+{"file": "set_000892", "target": 21, "seed": 1, "conf": "old", "ok": 1, "used": 5999.98394, "low": 6055.54, "sec": 10.9, "meets": []}
+{"file": "set_000716", "target": 31, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96512, "low": 5976.27, "sec": 9.3, "meets": []}
+{"file": "set_000328", "target": 14, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96544, "low": 6076.66, "sec": 12.1, "meets": []}
+{"file": "set_000892", "target": 21, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96537, "low": 6066.68, "sec": 12.8, "meets": []}
+{"file": "set_000716", "target": 31, "seed": 1, "conf": "alone", "ok": 1, "used": 5984.52435, "low": 5934.45, "sec": 12.3, "meets": []}
+{"file": "set_000840", "target": 27, "seed": 1, "conf": "alone", "ok": 1, "used": 5924.61959, "low": 5926.14, "sec": 7.8, "meets": []}
+{"file": "set_000716", "target": 31, "seed": 1, "conf": "share", "ok": 1, "used": 5996.16263, "low": 5952.89, "sec": 12.2, "meets": []}
+{"file": "set_000328", "target": 14, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96449, "low": 6028.34, "sec": 13.0, "meets": []}
+{"file": "set_000840", "target": 27, "seed": 1, "conf": "share", "ok": 1, "used": 5940.02208, "low": 5940.27, "sec": 7.8, "meets": []}
+{"file": "set_000510", "target": 35, "seed": 1, "conf": "old", "ok": 1, "used": 5996.25466, "low": 5990.79, "sec": 11.7, "meets": []}
+{"file": "set_000510", "target": 35, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96469, "low": 6035.58, "sec": 12.0, "meets": []}
+{"file": "set_000510", "target": 35, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6010.77, "sec": 12.3, "meets": []}
+{"file": "set_000892", "target": 21, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97215, "low": 6066.87, "sec": 15.5, "meets": []}
+{"file": "set_000003", "target": 18, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97886, "low": 6056.4, "sec": 16.4, "meets": []}
+{"file": "set_000840", "target": 27, "seed": 1, "conf": "old", "ok": 1, "used": 5924.03037, "low": 5926.14, "sec": 7.3, "meets": []}
+{"file": "set_000774", "target": 25, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6025.75, "sec": 11.8, "meets": []}
+{"file": "set_000438", "target": 13, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96692, "low": 6073.92, "sec": 20.6, "meets": ["meeting 0 guests 4 best 6093.92 worst 6142.65 t 14.7859"]}
+{"file": "set_000774", "target": 25, "seed": 1, "conf": "share", "ok": 1, "used": 5980.57687, "low": 5977.17, "sec": 13.3, "meets": []}
+{"file": "set_000207", "target": 21, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000207", "target": 21, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 2 best 6103.22 worst 6120.04 t 13.4369", "meeting 1 guests 3 best 6081.79 worst 6091.79 t 18.1225", "meeting 2 guests 3 best 6071.79 worst 6081.79 t 21.8214", "meeting 0 guests 3 best 6091.54 worst 6120.04 t 15.3298", "meeting 1 guests 3 best 6081.79 worst 6091.79 t 18.4335", "meeting 2 guests 3 best 6071.79 worst 6081.79 t 21.9631"]}
+{"file": "set_000207", "target": 21, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000744", "target": 12, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96555, "low": 6089.48, "sec": 10.1, "meets": []}
+{"file": "set_000744", "target": 12, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96508, "low": 6091.63, "sec": 10.1, "meets": []}
+{"file": "set_000757", "target": 19, "seed": 1, "conf": "share", "ok": 1, "used": 5999.98458, "low": 6047.6, "sec": 23.0, "meets": ["meeting 0 guests 3 best 6102.76 worst 6146.41 t 13.0541", "meeting 1 guests 3 best 6082.76 worst 6092.76 t 17.9526", "meeting 2 guests 3 best 6077.6 worst 6082.76 t 21.8348"]}
+{"file": "set_000123", "target": 30, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000757", "target": 19, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97219, "low": 6091.3, "sec": 23.8, "meets": []}
+{"file": "set_000774", "target": 25, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96501, "low": 6004.23, "sec": 14.5, "meets": []}
+{"file": "set_000123", "target": 30, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 2 best 6072.86 worst 6077.33 t 13.2023", "meeting 1 guests 4 best 6046.49 worst 6067.33 t 20.0975", "meeting 2 guests 2 best 6046.49 worst 6046.49 t 21.9534", "meeting 0 guests 2 best 6072.86 worst 6077.33 t 13.06", "meeting 1 guests 4 best 6046.49 worst 6067.33 t 19.8637", "meeting 2 guests 4 best 6046.49 worst 6046.49 t 24.501"]}
+{"file": "set_000123", "target": 30, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000665", "target": 22, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6089.46 worst 6114.36 t 14.1476", "meeting 1 guests 4 best 6072.55 worst 6089.46 t 18.6235", "meeting 2 guests 3 best 6062.55 worst 6072.55 t 21.8319", "meeting 0 guests 3 best 6092.55 worst 6114.36 t 13.1228", "meeting 1 guests 4 best 6072.55 worst 6089.46 t 18.8523", "meeting 2 guests 4 best 6062.55 worst 6072.55 t 24.1938"]}
+{"file": "set_000665", "target": 22, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000665", "target": 22, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000757", "target": 19, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97614, "low": 6091.79, "sec": 25.0, "meets": []}
+{"file": "set_000003", "target": 18, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96501, "low": 6052.94, "sec": 22.8, "meets": []}
+{"file": "set_000744", "target": 12, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96536, "low": 6014.04, "sec": 12.4, "meets": []}
+{"file": "set_000438", "target": 13, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000438", "target": 13, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000900", "target": 18, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96504, "low": 6060.96, "sec": 8.4, "meets": []}
+{"file": "set_000557", "target": 16, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97575, "low": 6061.51, "sec": 13.5, "meets": []}
+{"file": "set_000003", "target": 18, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000794", "target": 15, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96508, "low": 6019.68, "sec": 11.7, "meets": []}
+{"file": "set_000794", "target": 15, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96498, "low": 6002.01, "sec": 11.9, "meets": []}
+{"file": "set_000794", "target": 15, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6011.07, "sec": 12.4, "meets": []}
+{"file": "set_000900", "target": 18, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6015.17, "sec": 11.7, "meets": []}
+{"file": "set_000985", "target": 30, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96957, "low": 6018.57, "sec": 12.5, "meets": []}
+{"file": "set_000557", "target": 16, "seed": 1, "conf": "share", "ok": 1, "used": 5999.9707, "low": 6079.6, "sec": 16.2, "meets": ["meeting 0 guests 3 best 6100.94 worst 6110.56 t 14.2222"]}
+{"file": "set_000985", "target": 30, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97339, "low": 5983.81, "sec": 13.1, "meets": []}
+{"file": "set_000985", "target": 30, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96691, "low": 5975.71, "sec": 12.7, "meets": []}
+{"file": "set_000348", "target": 27, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000348", "target": 27, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6081.68 worst 6138.5 t 13.6766", "meeting 1 guests 2 best 6071.68 worst 6081.68 t 18.0764", "meeting 2 guests 1 best 6061.68 worst 6061.68 t 22.5287", "meeting 0 guests 4 best 6081.68 worst 6138.5 t 12.9944", "meeting 1 guests 2 best 6071.68 worst 6081.68 t 17.9038", "meeting 0 guests 4 best 6081.68 worst 6138.5 t 17.5818"]}
+{"file": "set_000481", "target": 16, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96549, "low": 6124.59, "sec": 8.2, "meets": []}
+{"file": "set_000177", "target": 23, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96563, "low": 6078.31, "sec": 9.0, "meets": []}
+{"file": "set_000348", "target": 27, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000516", "target": 18, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97108, "low": 6011.79, "sec": 7.1, "meets": []}
+{"file": "set_000271", "target": 8, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000271", "target": 8, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6131.48 worst 6185.91 t 13.6631", "meeting 1 guests 4 best 6101.48 worst 6135.71 t 18.0721", "meeting 2 guests 4 best 6101.48 worst 6101.48 t 21.9887", "meeting 0 guests 4 best 6131.48 worst 6185.91 t 13.5811", "meeting 1 guests 4 best 6101.48 worst 6135.71 t 18.0004", "meeting 2 guests 4 best 6101.48 worst 6101.48 t 21.9166"]}
+{"file": "set_000464", "target": 22, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96477, "low": 6034.08, "sec": 7.5, "meets": []}
+{"file": "set_000271", "target": 8, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000181", "target": 26, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000181", "target": 26, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6174.08 worst 6269.29 t 13.6548", "meeting 1 guests 4 best 6164.08 worst 6174.24 t 17.9507", "meeting 2 guests 4 best 6154.24 worst 6164.24 t 21.907", "meeting 0 guests 4 best 6174.08 worst 6269.29 t 13.6235", "meeting 1 guests 4 best 6164.08 worst 6174.24 t 17.9079", "meeting 2 guests 4 best 6154.24 worst 6164.24 t 21.892"]}
+{"file": "set_000464", "target": 22, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 5967.77, "sec": 8.4, "meets": []}
+{"file": "set_000464", "target": 22, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96517, "low": 5996.44, "sec": 8.3, "meets": []}
+{"file": "set_000181", "target": 26, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000302", "target": 13, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000302", "target": 13, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6093.93 worst 6133.22 t 13.3361", "meeting 1 guests 4 best 6083.93 worst 6083.93 t 17.8501", "meeting 2 guests 4 best 6073.93 worst 6083.93 t 22.0799", "meeting 0 guests 4 best 6093.93 worst 6133.22 t 13.1921", "meeting 1 guests 4 best 6083.93 worst 6083.93 t 17.819", "meeting 2 guests 4 best 6073.93 worst 6083.93 t 22.0605"]}
+{"file": "set_000302", "target": 13, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000516", "target": 18, "seed": 1, "conf": "old", "ok": 1, "used": 5979.7565, "low": 5979.64, "sec": 8.9, "meets": []}
+{"file": "set_000900", "target": 18, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96506, "low": 6006.31, "sec": 14.7, "meets": []}
+{"file": "set_000177", "target": 23, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97496, "low": 6085.16, "sec": 13.1, "meets": []}
+{"file": "set_000177", "target": 23, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97917, "low": 6073.41, "sec": 15.2, "meets": []}
+{"file": "set_000880", "target": 28, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96501, "low": 6095.18, "sec": 8.8, "meets": []}
+{"file": "set_000516", "target": 18, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6000.97, "sec": 13.7, "meets": []}
+{"file": "set_000880", "target": 28, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6069.88, "sec": 9.0, "meets": []}
+{"file": "set_000880", "target": 28, "seed": 1, "conf": "old", "ok": 1, "used": 5999.965, "low": 6079.62, "sec": 8.7, "meets": []}
+{"file": "set_000481", "target": 16, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97873, "low": 6092.71, "sec": 15.2, "meets": []}
+{"file": "set_000557", "target": 16, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000821", "target": 17, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96501, "low": 6048.1, "sec": 7.6, "meets": []}
+{"file": "set_000821", "target": 17, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97139, "low": 6078.48, "sec": 7.6, "meets": []}
+{"file": "set_000821", "target": 17, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97888, "low": 6066.91, "sec": 7.4, "meets": []}
+{"file": "set_000135", "target": 10, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000268", "target": 17, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97165, "low": 6039.18, "sec": 9.9, "meets": []}
+{"file": "set_000472", "target": 21, "seed": 1, "conf": "share", "ok": 1, "used": 5999.965, "low": 6052.31, "sec": 6.7, "meets": []}
+{"file": "set_000135", "target": 10, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 2 best 6194.79 worst 6197.46 t 12.8181", "meeting 1 guests 4 best 6164.79 worst 6174.14 t 17.9471", "meeting 2 guests 4 best 6154.79 worst 6164.79 t 21.8701", "meeting 0 guests 4 best 6182.19 worst 6197.46 t 13.5861", "meeting 1 guests 4 best 6164.79 worst 6174.14 t 17.8183", "meeting 2 guests 4 best 6154.79 worst 6164.79 t 22.0432"]}
+{"file": "set_000472", "target": 21, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.96852, "low": 6088.98, "sec": 7.5, "meets": []}
+{"file": "set_000135", "target": 10, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000472", "target": 21, "seed": 1, "conf": "old", "ok": 1, "used": 5999.96952, "low": 6063.47, "sec": 7.0, "meets": []}
+{"file": "set_000073", "target": 22, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97219, "low": 6035.7, "sec": 10.9, "meets": []}
+{"file": "set_000360", "target": 11, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97371, "low": 6065.95, "sec": 17.7, "meets": []}
+{"file": "set_000163", "target": 34, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97448, "low": 6059.7, "sec": 13.1, "meets": []}
+{"file": "set_000073", "target": 22, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97344, "low": 6014.28, "sec": 13.4, "meets": []}
+{"file": "set_000360", "target": 11, "seed": 1, "conf": "old", "ok": 1, "used": 5999.97278, "low": 6047.38, "sec": 19.4, "meets": []}
+{"file": "set_000268", "target": 17, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.97456, "low": 6077.7, "sec": 15.2, "meets": []}
+{"file": "set_000163", "target": 34, "seed": 1, "conf": "alone", "ok": 1, "used": 5999.965, "low": 6048.33, "sec": 15.8, "meets": []}
+{"file": "set_000073", "target": 22, "seed": 1, "conf": "share", "ok": 1, "used": 5999.96499, "low": 6026.85, "sec": 15.3, "meets": []}
+{"file": "set_000255", "target": 25, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000255", "target": 25, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 3 best 6117.61 worst 6153.98 t 12.9573", "meeting 1 guests 4 best 6107.61 worst 6117.61 t 18.0731", "meeting 2 guests 3 best 6097.61 worst 6107.61 t 21.9318", "meeting 0 guests 4 best 6117.61 worst 6159.26 t 13.249", "meeting 1 guests 4 best 6107.61 worst 6117.61 t 18.0467", "meeting 2 guests 4 best 6087.61 worst 6107.61 t 23.443"]}
+{"file": "set_000737", "target": 23, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97263, "low": 6049.22, "sec": 17.5, "meets": ["meeting 0 guests 4 best 6076.74 worst 6121.5 t 16.5236"]}
+{"file": "set_000255", "target": 25, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000859", "target": 16, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000859", "target": 16, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000859", "target": 16, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 2 best 6105.15 worst 6167.04 t 12.9152", "meeting 1 guests 4 best 6070.24 worst 6105.15 t 18.1066", "meeting 2 guests 4 best 6060.24 worst 6070.24 t 21.8445", "meeting 0 guests 4 best 6105.15 worst 6167.04 t 16.2154", "meeting 1 guests 4 best 6070.24 worst 6105.15 t 18.1217", "meeting 2 guests 4 best 6060.24 worst 6070.24 t 21.9869"]}
+{"file": "set_000481", "target": 16, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000360", "target": 11, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6050.87 worst 6101.98 t 13.1617", "meeting 1 guests 4 best 6050.87 worst 6071.31 t 20.502", "meeting 2 guests 4 best 6050.87 worst 6050.87 t 23.3839", "meeting 0 guests 3 best 6075.18 worst 6101.98 t 13.118", "meeting 1 guests 4 best 6050.87 worst 6071.31 t 19.9603", "meeting 2 guests 4 best 6050.87 worst 6050.87 t 24.8985"]}
+{"file": "set_000268", "target": 17, "seed": 1, "conf": "share", "ok": 1, "used": 5999.97851, "low": 6069.34, "sec": 20.8, "meets": ["meeting 0 guests 4 best 6067.42 worst 6118.07 t 19.3151"]}
+{"file": "set_000478", "target": 12, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000478", "target": 12, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6113.87 worst 6148.26 t 12.9663", "meeting 1 guests 4 best 6095.86 worst 6113.87 t 17.94", "meeting 2 guests 4 best 6095.86 worst 6095.86 t 21.8583", "meeting 0 guests 4 best 6113.87 worst 6148.26 t 13.0221", "meeting 1 guests 4 best 6095.86 worst 6113.87 t 18.1021", "meeting 2 guests 4 best 6095.86 worst 6095.86 t 22.0217"]}
+{"file": "set_000478", "target": 12, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000737", "target": 23, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000737", "target": 23, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000550", "target": 11, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000550", "target": 11, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 3 best 6132.14 worst 6168.85 t 13.0517", "meeting 1 guests 4 best 6114.69 worst 6132.14 t 17.8991", "meeting 2 guests 4 best 6114.69 worst 6114.69 t 21.8321", "meeting 0 guests 4 best 6117.28 worst 6168.85 t 13.7549", "meeting 1 guests 4 best 6114.69 worst 6132.14 t 17.8279", "meeting 2 guests 4 best 6114.69 worst 6114.69 t 22.051"]}
+{"file": "set_000550", "target": 11, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000225", "target": 10, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6098.57 worst 6230.22 t 13.7681", "meeting 1 guests 4 best 6098.57 worst 6098.57 t 18.0102", "meeting 2 guests 4 best 6088.57 worst 6098.57 t 21.9574", "meeting 0 guests 2 best 6098.57 worst 6129.06 t 12.9716", "meeting 1 guests 4 best 6098.57 worst 6098.57 t 17.8955", "meeting 2 guests 4 best 6088.57 worst 6098.57 t 21.956"]}
+{"file": "set_000225", "target": 10, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000225", "target": 10, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000163", "target": 34, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 2 best 6072.77 worst 6094.53 t 12.9128", "meeting 1 guests 4 best 6062.77 worst 6072.77 t 23.1411", "meeting 0 guests 4 best 6072.77 worst 6098.55 t 15.65", "meeting 1 guests 4 best 6062.77 worst 6072.77 t 21.5568", "meeting 2 guests 2 best 6072.77 worst 6072.77 t 23.9142", "meeting 0 guests 4 best 6072.77 worst 6098.55 t 15.3471"]}
+{"file": "set_000048", "target": 9, "seed": 1, "conf": "alone", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000048", "target": 9, "seed": 1, "conf": "old", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": []}
+{"file": "set_000048", "target": 9, "seed": 1, "conf": "share", "ok": 0, "used": null, "low": 0.0, "sec": null, "meets": ["meeting 0 guests 4 best 6150.53 worst 6261.45 t 13.5705", "meeting 1 guests 4 best 6143.77 worst 6150.53 t 17.869", "meeting 2 guests 4 best 6143.77 worst 6143.77 t 21.8198", "meeting 0 guests 2 best 6150.53 worst 6155.72 t 12.9653", "meeting 1 guests 4 best 6143.77 worst 6150.53 t 17.846", "meeting 2 guests 4 best 6143.77 worst 6143.77 t 22.1038"]}

@@ -1,4 +1,4 @@
-// Match the lane ends at the seams, inside Solver before floor.hpp. A real draft costs tens
+// Match the lane ends at the seams, inside Solver after bands.hpp. A real draft costs tens
 // of milliseconds, so the local search sees few lane orders. Here a section plan is rated
 // by its outlines alone: every lane is pushed against the front with its true ragged ends.
 // That takes microseconds and lets annealing choose the order, the direction, the length
@@ -49,6 +49,17 @@ struct Tuner {
     if (chain[k].empty())
       chain[k] = all[k].kind == 't' ? s.tiedSequence(all, s.ties[k], 1.12 * L + 250) : s.laneSequence(all[k], 1.12 * L + 250);
     return chain[k];
+  }
+  // A lane of this kind with as many pieces as end before the given length.
+  TuneLane cut(int k, double length) {
+    TuneLane lane;
+    lane.kind = k, lane.h = all[k].h;
+    for (auto &b : poses(k)) {
+      if (b.x > length)
+        break;
+      lane.cnt += b.x + (all[k].kind == 'r' ? all[k].bx : all[k].by) <= length;
+    }
+    return lane;
   }
   int period(int k) const {
     auto unit = [&](int q) { return all[q].kind == 'r' ? all[q].r : all[q].kind == 'a' ? 2 : 1; };
@@ -143,36 +154,12 @@ struct Tuner {
     auto &sec = p[a];
     if (sec.empty())
       return false;
-    if (sec.size() == 2 && sec[0].fix && sec[0].kind < 0 && !sec[1].fix) {
-      // A free block of a floor plan: the lane below only keeps its height above the edge.
-      TuneLane &b = sec[1];
-      if (b.kind < 0)
-        return false;
-      const int most = poses(b.kind).size(), by = rng() % 2 ? 1 : -1;
-      if (op < 50) {
-        b.cnt = clamp(b.cnt + by, 0, most);
-        TuneLane *to = nullptr;
-        int seen = 0;
-        for (auto &v : p)
-          for (auto &q : v)
-            if (&q != &b && q.kind >= 0 && all[q.kind].id == all[b.kind].id && rng() % ++seen == 0)
-              to = &q;
-        if (op >= 25 && to)
-          to->cnt = clamp(to->cnt - by, 0, int(poses(to->kind).size()));
-      } else if (op < 65)
-        b.turn = !b.turn;
-      else if (op < 88 && p.size() > 1) {
-        const int o = a + 1 < int(p.size()) && (rng() % 2 || !a) ? a + 1 : a - 1;
-        if (o < 0)
-          return false;
-        swap(p[a], p[o]);
-      } else // let the block slide a little across the width
-        sec[0].h = clamp(sec[0].h + (int(rng() % 21) - 10) * .8, 0., max(0., width - b.h));
-      return true;
-    }
     const int l = rng() % sec.size();
     TuneLane &x = sec[l];
-    auto fixed = [](const vector<TuneLane> &v) { return any_of(v.begin(), v.end(), [](auto &q) { return q.fix; }); };
+    // A run of a band starts with an empty lane: h is the lower edge of the band, cnt its height.
+    auto band = [](const vector<TuneLane> &v) { return v[0].kind < 0 && v[0].cnt > 0; };
+    auto fixed = [&](const vector<TuneLane> &v) { return !band(v) && any_of(v.begin(), v.end(), [](auto &q) { return q.fix; }); };
+    auto room = [&](const vector<TuneLane> &v) { return (band(v) ? v[0].h + v[0].cnt : width) + 1e-6; };
     if (op < 22) {
       if (x.kind < 0)
         return false;
@@ -210,7 +197,7 @@ struct Tuner {
       auto &m = menu[all[x.kind].id];
       const int at = find(m.begin(), m.end(), x.kind) - m.begin();
       const int k = m[clamp(at + int(rng() % 13) - 6, 0, int(m.size()) - 1)];
-      if (k == x.kind || total - x.h + all[k].h > width)
+      if (k == x.kind || total - x.h + all[k].h > room(sec))
         return false;
       x.cnt = max(1, int(lround(x.cnt * all[k].rate / all[x.kind].rate)));
       x.kind = k, x.h = all[k].h;
@@ -218,13 +205,13 @@ struct Tuner {
       if (p.size() < 2 || fixed(sec))
         return false;
       auto &o = p[(a + 1 + rng() % (p.size() - 1)) % p.size()];
-      if (fixed(o))
+      if (o.empty() || fixed(o) || band(o) != band(sec) || (band(o) && o[0].h != sec[0].h))
         return false;
       swap(sec, o);
     } else if (op < 96) {
       if (fixed(sec))
         return false;
-      reverse(sec.begin(), sec.end());
+      reverse(sec.begin() + band(sec), sec.end());
       for (auto &q : sec)
         q.turn = !q.turn;
     } else {
@@ -243,7 +230,7 @@ struct Tuner {
           t += q.h;
         return t;
       };
-      if (total(sec) - x.h + y.h > width || total(o) - y.h + x.h > width)
+      if (total(sec) - x.h + y.h > room(sec) || total(o) - y.h + x.h > room(o))
         return false;
       swap(x, y);
     }
@@ -275,7 +262,33 @@ struct Tuner {
   }
 };
 
-// Anneal many section plans side by side and drop the worst half again and again.
+// A band plan as lanes: every run is a section with an empty lane up to its band.
+TunePlan bandDraft(const BandPlan &z, Tuner &tuner, mt19937 &rng) const {
+  vector<int> order(z.h.size());
+  iota(order.begin(), order.end(), 0);
+  shuffle(order.begin(), order.end(), rng);
+  TunePlan plan;
+  double y = 0;
+  for (int j : order) {
+    vector<int> turn(z.runs[j].size());
+    iota(turn.begin(), turn.end(), 0);
+    shuffle(turn.begin(), turn.end(), rng);
+    for (int r : turn) {
+      const double length = z.length[j][r] * (.975 + .045 * (rng() % 1000) / 1000.) + 10;
+      vector<TuneLane> sec{{-1, z.h[j], false, true, y}};
+      auto lanes = z.runs[j][r].lanes;
+      shuffle(lanes.begin(), lanes.end(), rng);
+      for (auto [k, c] : lanes)
+        sec.insert(sec.end(), c, tuner.cut(k, length));
+      if (sec.size() > 1)
+        plan.push_back(std::move(sec));
+    }
+    y += z.h[j];
+  }
+  return plan;
+}
+
+// Anneal many plans side by side and drop the worst half again and again.
 vector<TunePlan> tunePlans(Tuner &t, vector<TunePlan> plans, double seconds, mt19937 &rng, bool debug) const {
   struct Chain {
     TunePlan cur, top;

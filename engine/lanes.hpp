@@ -1,8 +1,8 @@
-// Mode 40, inside Solver. Drafts come from the planner in laneplan.hpp. A lane moves as one
-// rigid block, so the interlocked lattice inside keeps its exact offsets. The regular beam
-// fills voids and the front with the remaining pieces. Local search changes lane order,
-// piece counts and direction. From 40% of the time on, the drafts of the best plans are
-// repaired piece by piece (patch.hpp) and race each other. Only saveFit() output leaves.
+// Mode 40, inside Solver. Drafts come from the planners in laneplan.hpp and bands.hpp. A lane
+// moves as one rigid block, so the interlocked lattice inside keeps its exact offsets. The
+// regular beam fills voids and the front with the remaining pieces. Local search changes lane
+// order, piece counts and direction. After about a third of the time the drafts of the best
+// plans are repaired piece by piece (patch.hpp) and race each other. Only saveFit() output leaves.
 struct LaneRun {
   vector<Pose> seq;
   double h = 0;
@@ -72,8 +72,9 @@ struct LaneSearch {
     return {x1 - x0 + 2 * R, y1 - y0 + 2 * R};
   }
 
-  // Lay the lanes, then complete the kits. Returns the length of the full draft.
-  double build(const LanePlan &plan, int variant, Pending &out, double stop = inf) {
+  // Lay the lanes, then complete the kits. Returns the length of the full draft. Filling the
+  // voids is cheap and partly luck, so the same lanes may be filled several times.
+  double build(const LanePlan &plan, int variant, Pending &out, double stop = inf, int tries = 1) {
     ++evals;
     Branch seed;
     seed.rows.resize(H);
@@ -135,10 +136,19 @@ struct LaneSearch {
       ++cut;
       return max(seed.plan.used, 1.03 * L);
     }
-    double used = fill(seed, need, variant, stop, false);
-    if (used < 1.06 * L)
-      out = {std::move(seed), std::move(need), true};
-    return used;
+    seed.laid = seed.plan.poses.size();
+    double low = inf;
+    for (int k = 0; k < tries && !expired(); ++k) {
+      Branch b = k + 1 < tries ? seed : std::move(seed);
+      vector<int> left = need;
+      const double used = fill(b, left, k ? 1 : variant, min(stop, low), false);
+      if (used >= low)
+        continue;
+      low = used;
+      if (used < 1.06 * L)
+        out = {std::move(b), std::move(left), true};
+    }
+    return low;
   }
 
   // Add the missing pieces, largest type first. The length never shrinks, so a draft
@@ -211,7 +221,6 @@ struct LaneSearch {
 
 #include "patch.hpp"
 #include "tune.hpp"
-#include "floor.hpp"
 
 // Turn section proposals into many integer drafts: order of sections and lanes, and
 // the number of pieces per lane vary. Small types may stay out of the lanes.
@@ -241,7 +250,7 @@ vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
   }
   tuner = make_unique<Tuner>(*this, all, demand);
   // The planner always gets a share of the time that the lane kinds left over.
-  const double until = min(.8 * budget, .85 * chrono::duration<double>(deadline - Clock::now()).count());
+  const double until = min(.86 * budget, .85 * chrono::duration<double>(deadline - Clock::now()).count());
   vector<Proposal> found;
   // Matched seams lose less cloth than ragged ones, but which of the two a plan gets is not
   // known yet. Plan for both and let the outlines decide in tunePlans().
@@ -281,37 +290,40 @@ vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
          << (found.empty() ? 0 : found[0].cost) << " sections "
          << (found.empty() ? 0 : found[0].parts.size()) << " t "
          << first - chrono::duration<double>(deadline - Clock::now()).count() << "\n";
-  // Free floor plans start from the section plans. They are the only ones for kits with so
-  // many types that no choice of four sections matches.
-  vector<TunePlan> open;
+  // Independent bands. They also serve kits with so many types that no choice of four sections
+  // matches.
+  vector<TunePlan> bands;
   {
-    const double share = (found.empty() ? .25 : .12) * budget;
-    vector<vector<FloorBlock>> seeds;
-    for (size_t q = 0; q < found.size() && q < 150; ++q) {
-      vector<FloorBlock> blocks;
-      for (auto &part : found[q].parts)
-        for (auto [k, c] : part.stack->lanes) {
-          const int n = int(lround(all[k].rate * part.length - all[k].lost * found[q].reuse));
-          for (int i = 0; i < c && n > 0; ++i)
-            blocks.push_back({k, n});
-        }
-      seeds.push_back(std::move(blocks));
-    }
-    vector<pair<double, TunePlan>> both;
+    vector<pair<double, BandPlan>> states;
     for (double limit : {.10, .035}) {
+      vector<int> use;
+      Vec need;
       double free = 0;
       for (int i = 0; i < int(shapes.size()); ++i)
-        if (shapes[i].area < limit * largest)
+        if (shapes[i].area >= limit * largest && any_of(all.begin(), all.end(), [&](auto &v) { return v.id == i; }))
+          use.push_back(i), need.push_back(demand[i]);
+        else
           free += shapes[i].area * demand[i];
-      auto set = floorPlans(all, demand, limit, share / 2, rng, debug, seeds);
-      for (size_t j = 0; j < min(size_t(60), set.size()); ++j)
-        both.push_back({set[j].cost + .35 * free / W, floorDraft(all, set[j])});
+      if (use.empty())
+        continue;
+      const BandSearch search(*this, all, use, need);
+      for (int count : {2, 3, 4})
+        for (auto &z : search.anneal(count, .1 * budget / 6, rng))
+          if (z.cost < 1e8)
+            states.push_back({z.cost + .35 * free / W, std::move(z)});
     }
-    stable_sort(both.begin(), both.end(), [](auto &a, auto &b) { return a.first < b.first; });
-    if (debug)
-      cerr << "floor plans " << both.size() << " best " << (both.empty() ? 0 : both[0].first) << "\n";
-    for (auto &b : both)
-      open.push_back(std::move(b.second));
+    stable_sort(states.begin(), states.end(), [](auto &a, auto &b) { return a.first < b.first; });
+    const int many = states.size();
+    for (int r = 0; r < 64 && many; ++r) {
+      const int pick = r < min(24, many) ? r : min(many - 1, int(-5. * log((rng() % 9999 + 1) / 1e4)));
+      // On a narrow sheet every band may be lower than the lowest lane. Such a plan is empty.
+      if (auto plan = bandDraft(states[pick].second, *tuner, rng); !plan.empty())
+        bands.push_back(std::move(plan));
+    }
+    if (debug && many)
+      cerr << "bands best " << states[0].first << " of " << many << " with " << states[0].second.h.size() << " bands\n";
+    if (many)
+      bands = tunePlans(*tuner, std::move(bands), .05 * budget, rng, debug);
   }
   vector<TunePlan> out;
   for (int r = 0; r < 160 && !found.empty(); ++r) {
@@ -340,17 +352,6 @@ vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
     vector<double> stretch;
     for (auto &q : parts)
       stretch.push_back(q.length * (.975 + .045 * (rng() % 1000) / 1000.) + 10);
-    auto makeRun = [&](int k, double length) {
-      TuneLane lane;
-      lane.h = all[k].h;
-      lane.kind = k;
-      for (auto &b : tuner->poses(k)) {
-        if (b.x > length)
-          break;
-        lane.cnt += b.x + (all[k].kind == 'r' ? all[k].bx : all[k].by) <= length;
-      }
-      return lane;
-    };
     TunePlan plan;
     const int width = int(floor(W + 1e-6));
     for (size_t j = 0; j < parts.size(); ++j) {
@@ -367,7 +368,7 @@ vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
           for (int i = 0; i < c; ++i) {
             TuneLane lane;
             if (starts)
-              lane = makeRun(k, length);
+              lane = tuner->cut(k, length);
             lane.h = all[k].h;
             lane.fix = true;
             to.push_back(lane);
@@ -382,7 +383,7 @@ vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
       for (auto [k, c] : rest) {
         if (c < 1)
           continue;
-        const TuneLane lane = makeRun(k, stretch[j]);
+        const TuneLane lane = tuner->cut(k, stretch[j]);
         for (int i = 0; i < c; ++i)
           sec.push_back(lane);
       }
@@ -408,18 +409,18 @@ vector<TunePlan> planLanes(const vector<int> &demand, mt19937 &rng, double budge
   if (!out.empty()) {
     auto seeds = out;
     seeds.resize(min(size_t(64), seeds.size()));
-    auto mixed = tunePlans(*tuner, std::move(seeds), .15 * budget, rng, debug);
+    auto mixed = tunePlans(*tuner, std::move(seeds), .05 * budget, rng, debug);
     for (size_t k = 0; k < out.size() && mixed.size() < 90; ++k)
       mixed.push_back(std::move(out[k]));
     out = std::move(mixed);
   }
   // Alternate the two kinds of plans, the time for first drafts may run out.
   vector<TunePlan> turns;
-  for (size_t a = 0, b = 0; a < open.size() || b < out.size();) {
+  for (size_t a = 0, b = 0; a < bands.size() || b < out.size();) {
     for (int k = 0; k < 2 && b < out.size(); ++k)
       turns.push_back(std::move(out[b++]));
-    if (a < open.size())
-      turns.push_back(std::move(open[a++]));
+    for (int k = 0; k < 2 && a < bands.size(); ++k)
+      turns.push_back(std::move(bands[a++]));
   }
   return turns;
 }
@@ -606,7 +607,7 @@ Layout laneDrafts(int target, int rounds) {
       cerr << "evals " << z.evals << " cut " << z.cut << " best " << shortest << "\n";
     return failed;
   };
-  const double lastStart = max(.4 * budget, spent() + .15 * budget);
+  const double lastStart = max(.4 * budget, spent() + .05 * budget);
   for (auto &p : plans) {
     if (p.empty() || expired() || spent() > lastStart)
       break;
@@ -617,6 +618,16 @@ Layout laneDrafts(int target, int rounds) {
   }
   if (chains.empty())
     return failed;
+  sort(chains.begin(), chains.end(), [](auto &a, auto &b) { return a.best < b.best; });
+  for (size_t j = 0; j < min(size_t(16), chains.size()); ++j) {
+    auto &c = chains[j];
+    LaneSearch::Pending v;
+    const double used = z.build(tuner->lanes(c.plan), 1, v, c.best, 12);
+    if (used < c.best && v.ready) {
+      c.cur = c.best = used, c.top = v;
+      keep(used, std::move(v));
+    }
+  }
   sort(chains.begin(), chains.end(), [](auto &a, auto &b) { return a.best < b.best; });
   if (debug)
     cerr << "start " << chains.size() << " plans, best " << chains[0].best << " t " << spent() << "\n";
@@ -652,7 +663,7 @@ Layout laneDrafts(int target, int rounds) {
     c.time = spent() - from;
   };
   // One turn of the race. New plans come from the leaders and have to keep up from the start.
-  constexpr double raceFrom = .4, raceBirths = .88;
+  constexpr double raceFrom = .35, raceBirths = .88;
   auto race = [&](double part) {
     if (part < raceBirths && z.rng() % 10 < 6) {
       const auto &from = racers[min(racers.size() - 1, size_t(z.rng() % 2 ? z.rng() % 3 : 0))];
@@ -667,7 +678,7 @@ Layout laneDrafts(int target, int rounds) {
           low = r, q = std::move(o);
       }
       LaneSearch::Pending v;
-      const double stop = from.draft + 60, used = z.build(tuner->lanes(q), z.rng() % 3, v, stop);
+      const double stop = from.draft + 60, used = z.build(tuner->lanes(q), z.rng() % 3, v, stop, 6);
       if (!v.ready || used > stop)
         return;
       Racer c = enter(q, used, v);
@@ -739,7 +750,7 @@ Layout laneDrafts(int target, int rounds) {
           low = r, q = std::move(o);
       }
       LaneSearch::Pending v;
-      double used = z.build(tuner->lanes(q), z.rng() % 3, v, c.cur + 3 * (9. * (1 - part) + .6));
+      double used = z.build(tuner->lanes(q), z.rng() % 3, v, c.cur + 3 * (9. * (1 - part) + .6), 3);
       double temp = 9. * (1 - part) + .6;
       if (used < c.cur || exp((c.cur - used) / temp) > (z.rng() % 100000) / 100000.) {
         c.cur = used;

@@ -330,6 +330,7 @@ struct Solver {
     vector<Row> rows;
     vector<int> starts, ends;
     double rank = 0;
+    size_t laid = 0; // the first pieces came as lanes
   };
   // Pull the pieces near the front toward the left while the rest of the
   // layout is frozen. The contact model and acceptance rules are the ones
@@ -1006,6 +1007,7 @@ struct Solver {
 #include "weave.hpp"
 #include "place.hpp"
 #include "laneplan.hpp"
+#include "bands.hpp"
 #include "ties.hpp"
 #include "lanes.hpp"
   Layout search(int upper, int lower, int rounds, double step) {

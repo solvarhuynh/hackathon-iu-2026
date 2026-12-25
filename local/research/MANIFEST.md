@@ -51,6 +51,7 @@ Ghi lại mọi thư mục và tệp do các lần thí nghiệm sinh ra, để 
 | `results/2026-12-25-sua-cuc-bo/` | Bản sửa cục bộ (86,37% trên 200 tấm, 86,44% trên 1.000 tấm): `full-1000.jsonl`, `eval-1000.csv`, `holdout-200.csv`. Cả 1.000 tấm đều đo mới | 0,4 MB | chưa commit | **Giữ** | `exp/wide/mfull.py`, danh sách `train800.txt` và `holdout` |
 | `results/2026-12-25-xep-thang/` | Các lượt sàng của đợt sửa cục bộ, gồm cả những cách không tăng (THI-NGHIEM mục 2.7) | 3,7 MB | chưa commit | **Giữ** | `exp/wide/mbench.py` |
 | `exp/wide/latmix.cpp`, `lm.py` | Ước lượng độ khít khi trộn hai loại rập trong một ô lặp. Chạy trên máy nhà, không tốn Modal | < 0,1 MB | chưa commit | Sau thi | — |
+| `exp/wide/hoang/` | Bản thử ghép cách nhét rập nhỏ của Hoàng vào ghép làn, khóa chuỗi nhiều làn, và các phép đo trần (THI-NGHIEM mục 2.8). Không vào mã chính | 0,2 MB | chưa commit | Sau thi | — |
 | `exp/img/` | Ảnh và JSON minh họa (bản nháp, sơ đồ chật) | 9 MB | có | Sau thi | `exp/draw.py` |
 | `exp/__pycache__/`, `exp/porttest.log` | Tệp tạm | | bỏ qua | Xóa được | — |
 

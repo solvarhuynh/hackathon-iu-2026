@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { NODES, isNew, stateAt, type Kind, type Node } from "./data.ts";
-import { GATE_D, GRAPHS, HALF_D, HALF_W, frame, type Edge, type Pt } from "./graph.ts";
+import { GATE_D, GRAPHS, HALF_D, HALF_W, ZONES, frame, type Edge, type Pt } from "./graph.ts";
 
 const WHITE = new THREE.Color("#ffffff");
 // Đậm hơn #0071e3 một chút vì ánh sáng làm mặt khối sáng lên.
@@ -12,8 +12,13 @@ const HEIGHT = 0.56;
 /** Đường nối chạy lơ lửng ngang thân khối. */
 const PIPE = 0.32;
 const TILT = THREE.MathUtils.degToRad(56);
-const SPEED = 4.6;
-const DWELL = 0.5;
+const DIM = new THREE.Color("#e9e9ec");
+const PIPE_GRAY = new THREE.Color("#86868b");
+const PIPE_DIM = new THREE.Color("#cfcfd4");
+/** Đường của hướng 1 khi hướng 2 đang được kể. */
+const SOFT = new THREE.Color("#e2a88b");
+const ZONE = new THREE.Color("#ebebef");
+const ZONE_ON = new THREE.Color("#fbe9de");
 
 const ease = (t: number) => 1 - (1 - t) ** 3;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
@@ -25,7 +30,10 @@ function outlineShape(kind: Kind, w: number, d: number) {
       : kind === "data"
         ? [[-w + 0.3, d], [w, d], [w - 0.3, -d], [-w, -d]]
         : [[-w, d], [w, d], [w, -d], [-w, -d]];
-  const r = kind === "pill" ? d * 0.98 : kind === "block" ? 0.17 : 0.1;
+  return rounded(pts, kind === "pill" ? d * 0.98 : kind === "block" ? 0.17 : 0.1);
+}
+
+function rounded(pts: Pt[], r: number) {
   const shape = new THREE.Shape();
   pts.forEach((p, i) => {
     const prev = pts[(i + pts.length - 1) % pts.length];
@@ -64,6 +72,7 @@ function solid(kind: Kind) {
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  if (text.includes("\n")) return text.split("\n");
   if (ctx.measureText(text).width <= width) return [text];
   // Chia hai dòng cân nhau nhất.
   const words = text.split(" ");
@@ -138,6 +147,7 @@ type Block = {
   text: string;
   lift: number;
   hot: number;
+  dim: number;
 };
 
 type Line = {
@@ -148,6 +158,9 @@ type Line = {
   tube: THREE.Mesh<THREE.TubeGeometry, THREE.MeshStandardMaterial>;
   tip: THREE.Mesh<THREE.ConeGeometry, THREE.MeshStandardMaterial>;
   tag?: Label;
+  /** Phần đường đã đi qua, tô cam. */
+  ink?: THREE.Mesh<THREE.TubeGeometry, THREE.MeshBasicMaterial>;
+  inked: number;
   shown: number;
   want: number;
   delay: number;
@@ -188,98 +201,30 @@ const glow = () => {
   return new THREE.CanvasTexture(c);
 };
 
-const TRAIL = 46;
-const GAP = 0.045;
-class Runner {
-  readonly group = new THREE.Group();
-  readonly at = new THREE.Vector3();
-  current: string | null = null;
-  private ball: THREE.Mesh;
-  private trail: THREE.InstancedMesh;
-  private past: THREE.Vector3[] = [];
-  private edges: Edge[] = [];
-  private index = 0;
-  private along = 0;
-  private wait = 0;
-  private size = 0;
-  active = false;
-  constructor() {
-    const skin = new THREE.MeshPhysicalMaterial({
-      color: RUN, emissive: RUN, emissiveIntensity: 0.55, roughness: 0.25, clearcoat: 1,
-    });
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 20), skin);
-    this.ball.castShadow = true;
-    this.trail = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.1, 12, 8),
-      new THREE.MeshBasicMaterial({ toneMapped: false }),
-      TRAIL,
-    );
-    this.trail.frustumCulled = false;
-    const pipe = new THREE.Color("#86868b");
-    for (let i = 0; i < TRAIL; i++) this.trail.setColorAt(i, RUN.clone().lerp(pipe, (i / TRAIL) ** 1.6));
-    this.group.add(this.ball, this.trail);
-    this.group.visible = false;
-  }
-  start(edges: Edge[], delay: number) {
-    this.edges = edges;
-    this.index = 0;
-    this.along = 0;
-    this.wait = delay;
-    this.size = 0;
-    this.past = [];
-    this.current = null;
-    this.active = edges.length > 0;
-  }
-  stop() {
-    this.active = false;
-    this.group.visible = false;
-    this.current = null;
-  }
-  tick(dt: number, lines: Map<string, Line>, hit: (id: string) => void) {
-    if (!this.active) return;
-    const line = lines.get(this.edges[this.index].id);
-    if (!line) return;
-    if (this.wait > 0) {
-      this.wait -= dt;
-      // Đang nằm trong khối: chấm lẩn vào khối, vệt sáng rút dần.
-      this.size = Math.max(0, this.size - dt * 9);
-    } else {
-      this.current = null;
-      this.size = Math.min(1, this.size + dt * 9);
-      const from = this.along;
-      this.along += dt * SPEED;
-      // Rải vệt sáng đều theo quãng đường, không phụ thuộc tốc độ khung hình.
-      for (let d = Math.ceil(from / GAP) * GAP; d < Math.min(this.along, line.length); d += GAP)
-        this.past.unshift(line.curve.getPointAt(d / line.length));
-      if (this.along >= line.length) {
-        const edge = this.edges[this.index];
-        this.current = edge.to;
-        hit(edge.to);
-        this.wait = DWELL;
-        this.along = 0;
-        this.index = (this.index + 1) % this.edges.length;
-        line.curve.getPointAt(1, this.at);
-      } else line.curve.getPointAt(this.along / line.length, this.at);
-    }
-    this.group.visible = true;
-    this.ball.position.set(this.at.x, PIPE, this.at.z);
-    this.ball.scale.setScalar(Math.max(0.001, this.size));
-    if (this.wait > 0) this.past.splice(-Math.max(1, Math.round(dt * 110)));
-    this.past.length = Math.min(this.past.length, TRAIL);
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < TRAIL; i++) {
-      const p = this.past[i];
-      const k = p ? 0.95 - 0.5 * (i / TRAIL) : 0;
-      m.makeScale(k || 0.0001, k || 0.0001, k || 0.0001);
-      if (p) m.setPosition(p.x, PIPE, p.z);
-      this.trail.setMatrixAt(i, m);
-    }
-    this.trail.instanceMatrix.needsUpdate = true;
-  }
+/** Khối nào làm gì với tấm vải, và dừng ở đó bao lâu (giây). */
+export type Act = "build" | "press" | "check" | "keep" | "plan";
+export function actOf(id: string): Act {
+  if (["place", "alns", "beam", "draft", "cols", "mixed", "build"].includes(id)) return "build";
+  if (["press", "move", "patch", "fix"].includes(id)) return "press";
+  return id === "valid" ? "check" : id === "keep" ? "keep" : "plan";
 }
+const HOLD: Record<Act, number> = { build: 6, press: 2.4, check: 2.2, keep: 2.6, plan: 1 };
+/** Khối vừa thêm được dừng lâu hơn để kịp đọc. */
+const FRESH = 1.9;
+const REST = 3;
+/** Chờ một chút khi sang mục khác, người xem có thể chỉ lướt qua. */
+const START = 1.2;
+/** Hướng 1 chạy một mạch: dừng ở mỗi khối, rồi đi hết đường nối. */
+const LEAD = [0.4, 0.5];
+/** `lead` là đoạn hướng 1 chạy trước, khi đó `t` tính cho cả đoạn. */
+export type Beat = { id: string; act: Act | "lead"; t: number; index: number; walk: string[]; lead: number };
+type Zone = { panel: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>; labels: [Label, Label]; shown: number; on: number; text: string };
 
 export class Stage {
+  /** Khối người xem đang rê chuột vào. */
   onNode: (id: string | null) => void = () => {};
+  /** Gọi mỗi khung hình khi một khối đang sáng. */
+  onBeat: (beat: Beat) => void = () => {};
   running = true;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -287,7 +232,13 @@ export class Stage {
   private blocks = new Map<string, Block>();
   private lines = new Map<string, Line>();
   private leaving: Line[] = [];
-  private runners = [new Runner(), new Runner()];
+  private walk: string[] = [];
+  private lead = 0;
+  private zones: Zone[] = [];
+  private index = 0;
+  private clock = 0;
+  private moving = false;
+  private pause = 0;
   private step = -1;
   private overview = false;
   private target = new THREE.Vector3(0, 0, 4);
@@ -334,7 +285,22 @@ export class Stage {
     this.scene.add(floor);
 
     for (const n of NODES) this.addBlock(n);
-    for (const r of this.runners) this.scene.add(r.group);
+    for (const z of ZONES) {
+      const panel = new THREE.Mesh(
+        new THREE.ShapeGeometry(rounded(z.pts.map(([x, y]): Pt => [x, -y]), 0.38)).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+      );
+      panel.position.y = -0.01;
+      panel.renderOrder = -1;
+      const sharp = this.renderer.capabilities.getMaxAnisotropy();
+      const title = new Label(2.3, 0.6, sharp);
+      const sub = new Label(2.3, 0.8, sharp);
+      title.draw(z.title, "#1d1d1f", 0.42, 650);
+      title.mesh.position.set(z.at[0], 0.006, z.at[1]);
+      sub.mesh.position.set(z.at[0], 0.006, z.at[1] + 0.66);
+      this.scene.add(panel, title.mesh, sub.mesh);
+      this.zones.push({ panel, labels: [title, sub], shown: 0, on: 0, text: "" });
+    }
 
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -376,7 +342,7 @@ export class Stage {
     group.visible = false;
     this.scene.add(group);
     this.blocks.set(n.id, {
-      node: n, group, body, label, halo, shown: 0, want: 0, delay: 0, tint: 0, wantTint: 0, text: "", lift: 0, hot: 0,
+      node: n, group, body, label, halo, shown: 0, want: 0, delay: 0, tint: 0, wantTint: 0, text: "", lift: 0, hot: 0, dim: 0,
     });
   }
 
@@ -393,7 +359,7 @@ export class Stage {
     tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     tube.castShadow = tip.castShadow = !edge.outer;
     this.scene.add(tube, tip);
-    const line: Line = { edge, key: JSON.stringify(edge.pts), curve, length, tube, tip, shown: 0, want: 1, delay };
+    const line: Line = { edge, key: JSON.stringify(edge.pts), curve, length, tube, tip, shown: 0, want: 1, delay, inked: 0 };
     if (edge.label) {
       const wide = edge.label.text.length > 3;
       line.tag = new Label(wide ? 0.86 : 0.5, 0.36, this.renderer.capabilities.getMaxAnisotropy());
@@ -410,6 +376,11 @@ export class Stage {
     line.tube.material.dispose();
     line.tip.geometry.dispose();
     line.tip.material.dispose();
+    if (line.ink) {
+      this.scene.remove(line.ink);
+      line.ink.geometry.dispose();
+      line.ink.material.dispose();
+    }
     if (line.tag) {
       this.scene.remove(line.tag.mesh);
       line.tag.dispose();
@@ -418,7 +389,7 @@ export class Stage {
 
   /** Chuyển sơ đồ sang mục `step`. `overview` nhìn toàn hệ thống và không tô khối mới. */
   show(step: number, overview: boolean) {
-    if (step === this.step && overview === this.overview) return;
+    if (step === this.step && overview === this.overview) return this.restart(START);
     const first = this.step < 0;
     this.step = step;
     this.overview = overview;
@@ -449,26 +420,76 @@ export class Stage {
     }
     for (const [id, edge] of g.edges) if (!this.lines.has(id)) this.lines.set(id, this.addLine(edge, first ? 0 : 0.45));
 
-    // Ở mục ghép làn, chấm bên phải chạy trước để thấy ngay khối mới.
-    const lanesFirst = NODES.some((n) => n.x > 0 && isNew(n, step));
-    this.runners.forEach((r, i) => {
-      const route = overview && !i ? g.tour : g.routes[i];
-      if (route) r.start(route, first ? 0.6 : 1.1 + (lanesFirst === !!i ? 0 : 0.7));
-      else r.stop();
-    });
-    this.lead = lanesFirst && g.routes[1] ? 1 : 0;
+    this.walk = g.walk;
+    this.lead = g.lead;
+    if (g.lead)
+      ZONES.forEach((z, i) => {
+        const text = z.notes.findLast(([at]) => at <= step)![1];
+        if (text !== this.zones[i].text) this.zones[i].labels[1].draw(text, "#707070", 0.235, 500);
+        this.zones[i].text = text;
+      });
+    this.restart(START);
     this.aim();
   }
-  private lead = 0;
+
+  /** Dừng lộ trình trong lúc người xem còn đang lướt. */
+  halt() {
+    this.restart(Infinity);
+  }
+
+  private restart(pause: number) {
+    this.index = 0;
+    this.clock = 0;
+    this.moving = false;
+    this.pause = pause;
+    for (const line of this.lines.values()) line.inked = 0;
+  }
+
+  /** Mỗi lúc chỉ một khối sáng, hoặc một đường nối đang được tô. */
+  private advance(dt: number) {
+    if (this.pause > 0) {
+      this.pause -= dt;
+      if (this.pause <= 0 && this.index) this.restart(0);
+      return;
+    }
+    this.clock += dt;
+    const { index, walk, lead } = this;
+    const id = walk[index];
+    const early = index < lead;
+    if (early) {
+      const done = index * (LEAD[0] + LEAD[1]) + (this.moving ? LEAD[0] : 0) + this.clock;
+      this.onBeat({ id, act: "lead", t: clamp(done / (lead * (LEAD[0] + LEAD[1]))), index, walk, lead });
+    }
+    if (this.moving) {
+      const line = this.lines.get(`${id}>${walk[index + 1]}`);
+      const time = early ? LEAD[1] : line ? THREE.MathUtils.clamp(line.length / 7, 0.5, 1.1) : 0;
+      if (line) line.inked = clamp(this.clock / (time || 1));
+      if (this.clock < time) return;
+      this.index++;
+      this.clock = 0;
+      this.moving = false;
+      return;
+    }
+    const act = actOf(id);
+    const node = this.blocks.get(id)?.node;
+    const fresh = act === "plan" && node && !this.overview && isNew(node, this.step);
+    const t = clamp(this.clock / (early ? LEAD[0] : fresh ? FRESH : HOLD[act]));
+    if (!early) this.onBeat({ id, act, t, index, walk, lead });
+    if (t < 1) return;
+    this.clock = 0;
+    if (this.index === this.walk.length - 1) this.pause = REST;
+    else this.moving = true;
+  }
 
   /** Đặt máy quay để khung cần nhìn vừa khít vùng vẽ. */
   private aim() {
     const step = Math.max(0, this.step);
-    const narrow = this.camera.aspect < 0.95 && this.host.clientWidth < 700;
+    const narrow = this.host.clientWidth < 700;
     let box = this.overview ? { x0: -7.9, x1: 7.9, z0: -4.3, z1: 18 } : frame(step);
-    if (narrow && !this.overview) {
+    const focus = this.running && !this.calm ? this.blocks.get(this.walk[this.index])?.node : null;
+    if (narrow && focus && this.index < this.lead) box = { x0: -8, x1: 1.7, z0: -2.3, z1: 9.6 };
+    else if (narrow && (focus || !this.overview)) {
       const fresh = NODES.filter((n) => isNew(n, step));
-      const focus = this.runners[this.lead].active && this.running ? this.runners[this.lead].at : null;
       const x = focus && this.placed ? focus.x : fresh.length ? fresh.reduce((a, n) => a + n.x, 0) / fresh.length : 0;
       const z = focus && this.placed ? focus.z : fresh.length ? fresh.reduce((a, n) => a + n.z, 0) / fresh.length : 3.6;
       box = { x0: x - 3.1, x1: x + 3.1, z0: z - 2.8, z1: z + 2.8 };
@@ -478,8 +499,7 @@ export class Stage {
     const up = new THREE.Vector3().crossVectors(back, right);
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const tanH = tanV * this.camera.aspect;
-    // Chừa đáy cho dòng chú thích.
-    const foot = this.host.clientWidth < 700 ? 0.1 : 0.09;
+    const foot = 0.02;
     const center = new THREE.Vector3((box.x0 + box.x1) / 2, 0, (box.z0 + box.z1) / 2);
     let distance = 0;
     for (let pass = 0; pass < 3; pass++) {
@@ -523,25 +543,30 @@ export class Stage {
     if (this.step < 0) return;
     const quick = this.calm ? 1e3 : 1;
 
+    const lit = this.running || !this.calm;
     for (const b of this.blocks.values()) {
       if (b.delay > 0 && b.want) b.delay -= dt * quick;
       else b.shown = clamp(b.shown + (b.want ? dt * 1.7 : -dt * 3) * quick);
       b.tint += (b.wantTint - b.tint) * Math.min(1, dt * 5 * quick);
-      b.hot = Math.max(0, b.hot - dt * 1.7);
-      const press = Math.sin(Math.min(1, b.hot) * Math.PI);
+      // Khối đang sáng nhô lên và giữ nguyên tới khi xong việc.
+      const live = lit && !this.moving && this.walk[this.index] === b.node.id;
+      const onWalk = this.walk.includes(b.node.id);
+      b.hot += ((live ? 1 : 0) - b.hot) * Math.min(1, dt * 7);
+      b.dim += ((lit && !b.wantTint && !onWalk && !(this.lead && b.node.x) ? 1 : 0) - b.dim) * Math.min(1, dt * 4);
+      const press = b.hot;
       const k = ease(b.shown);
       b.group.visible = b.shown > 0;
       if (!b.group.visible) continue;
-      b.group.position.y = b.want ? (1 - k) * 1.9 + press * 0.16 : -(1 - k) * 0.5;
+      b.group.position.y = b.want ? (1 - k) * 1.9 + press * 0.24 : -(1 - k) * 0.5;
       b.group.scale.setScalar(0.86 + 0.14 * k);
-      const full = b.node.outer ? (this.overview ? 0.72 : 0.38) : 1;
+      const full = b.node.outer && !this.walk.includes(b.node.id) ? (this.overview ? 0.72 : 0.38) : 1;
       b.body.material.opacity = k * full;
       b.body.material.transparent = k * full < 1;
-      b.body.material.depthWrite = !b.node.outer;
-      b.body.castShadow = !b.node.outer && k > 0.5;
-      b.body.material.color.lerpColors(WHITE, BLUE, b.tint);
-      b.label.mesh.material.opacity = k * (b.node.outer ? (this.overview ? 0.95 : 0.55) : 1);
-      b.halo.material.opacity = press * 0.62;
+      b.body.material.depthWrite = !b.node.outer || onWalk;
+      b.body.castShadow = (!b.node.outer || onWalk) && k > 0.5;
+      b.body.material.color.lerpColors(WHITE, BLUE, b.tint).lerp(DIM, b.dim * 0.55);
+      b.label.mesh.material.opacity = k * (b.node.outer && !onWalk ? (this.overview ? 0.95 : 0.55) : 1 - 0.45 * b.dim);
+      b.halo.material.opacity = press * 0.85;
     }
 
     for (const line of [...this.lines.values(), ...this.leaving]) {
@@ -553,17 +578,48 @@ export class Stage {
       line.tip.scale.setScalar(Math.max(0.001, clamp(line.shown * 4 - 3)));
       if (line.tag) line.tag.mesh.material.opacity = line.shown * (line.edge.outer && !this.overview && line.edge.label!.text === "QR" ? 0.5 : 1);
     }
+    this.zones.forEach((z, i) => {
+      z.shown += ((this.lead ? 1 : 0) - z.shown) * Math.min(1, dt * 4 * quick);
+      // Khi kể hướng 2, hướng 1 vẫn sáng nhẹ vì nó còn đang chạy.
+      const second = this.index >= this.lead;
+      const on = !lit || !this.running ? 0 : i ? (second ? 1 : 0) : second ? 0.4 : 1;
+      z.on += (on - z.on) * Math.min(1, dt * 4);
+      z.panel.visible = z.labels[0].mesh.visible = z.labels[1].mesh.visible = z.shown > 0.01;
+      z.panel.material.color.lerpColors(ZONE, ZONE_ON, z.on);
+      z.panel.material.opacity = z.shown;
+      for (const l of z.labels) l.mesh.material.opacity = z.shown;
+    });
+    const rest = this.walk.slice(this.lead);
+    const along = (walk: string[], e: Edge) => walk.some((id, i) => id === e.from && walk[i + 1] === e.to);
+    for (const line of this.lines.values()) {
+      const lap = line.inked >= 1;
+      const path = along(this.walk, line.edge);
+      const tone = this.index >= this.lead && !along(rest, line.edge) ? SOFT : RUN;
+      line.tip.material.emissive.copy(tone).multiplyScalar(lap ? 0.75 : 0);
+      // Nhiều đường chung một đoạn ống. Hạ đường ngoài lộ trình xuống để hai màu không lẫn vào nhau.
+      line.tube.position.y = path ? 0 : -0.02;
+      if (!line.edge.outer)
+        for (const m of [line.tube.material, line.tip.material]) m.color.lerp(path || !lit || this.lead ? PIPE_GRAY : PIPE_DIM, Math.min(1, dt * 4));
+      if (path && line.inked && !line.ink) {
+        line.ink = new THREE.Mesh(
+          new THREE.TubeGeometry(line.curve, Math.ceil(line.length * 16), 0.066, 10),
+          new THREE.MeshBasicMaterial({ color: RUN, toneMapped: false }),
+        );
+        this.scene.add(line.ink);
+      }
+      if (line.ink) {
+        const rings = line.ink.geometry.index!.count / 60;
+        line.ink.visible = line.inked > 0;
+        line.ink.material.color.lerp(tone, tone === RUN ? 1 : Math.min(1, dt * 3));
+        line.ink.geometry.setDrawRange(0, Math.round(rings * line.inked) * 60);
+      }
+      if (lap) line.tip.material.color.copy(tone).multiplyScalar(0.25);
+    }
     this.leaving = this.leaving.filter((line) => line.shown > 0 || (this.dropLine(line), false));
 
     if (this.running) {
-      this.runners.forEach((r, i) =>
-        r.tick(dt, this.lines, (id) => {
-          const b = this.blocks.get(id);
-          if (b) b.hot = 1;
-          if (i === this.lead && !this.hovered) this.onNode(id);
-        }),
-      );
-      if (this.host.clientWidth < 700 && !this.overview) this.aim();
+      this.advance(dt);
+      if (this.host.clientWidth < 700) this.aim();
     }
 
     const pace = Math.min(1, dt * (this.host.clientWidth < 700 ? 1.8 : 2.6) * quick);

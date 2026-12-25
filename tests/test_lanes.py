@@ -119,7 +119,7 @@ def test_every_worker_style_gives_an_exact_layout(seed):
 
 def test_many_large_types_still_give_a_draft():
     # No choice of four full-width sections matches sixteen large types with few copies.
-    # Such kits depend on the free floor plans.
+    # Such kits depend on the independent bands.
     pieces = []
     for i in range(16):
         w, h = 300 + 17 * i, 110 + 7 * ((7 * i) % 16)

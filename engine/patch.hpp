@@ -3,12 +3,25 @@
 // pieces out of a small window and puts them back together with the waiting ones. Nothing else
 // moves, so a gain of a few mm is not lost in the noise of a complete new fill.
 struct Patch {
-  // One rotation of a type with an order of its strips that finds a collision early.
+  // One rotation of a type with an order of its strips that finds a collision early, and the
+  // first and last strip of the piece in some columns.
   struct Turn {
+    static constexpr int columns = 8;
     Profile f;
     vector<int> seq;
+    short low[columns], high[columns];
     explicit Turn(const Profile &p) : f(p) {
       const int k = f.size();
+      for (int c = 0; c < columns; ++c) {
+        const double x = f.w * (c + .5) / columns;
+        auto covers = [&](int j) { return f.l[j] <= x && f.r[j] >= x; };
+        int a = 0, b = k - 1;
+        while (a < k && !covers(a))
+          ++a;
+        while (b > a && !covers(b))
+          --b;
+        low[c] = short(a < k ? a : 0), high[c] = short(a < k ? b : k - 1);
+      }
       int widest = 0;
       for (int j = 0; j < k; ++j)
         if (f.r[j] - f.l[j] > f.r[widest] - f.l[widest])
@@ -67,10 +80,25 @@ struct Patch {
   vector<vector<Gap>> room;       // free parts of the strips around the window
   vector<Piece> all, last;        // now, and at the last complete state
   deque<Profile> own;             // lane pieces that start between two strips
+  vector<vector<Turn>> lattice;   // rotations that the lanes of this draft use, with both ends
   int age = 0;
 
   Patch(LaneSearch &z, const Stock &types, const Branch &b, unsigned seed)
-      : stock(types), rng(seed), strip(H), room(H) {
+      : stock(types), rng(seed), strip(H), room(H), lattice(types.area.size()) {
+    for (size_t i = 0; i < b.laid; ++i)
+      for (double turn : {0., pi}) {
+        const Pose &p = b.plan.poses[i];
+        auto same = [&](const Turn &t) { return abs(remainder(t.f.a - p.a - turn, 2 * pi)) < .004; };
+        auto &set = lattice[p.id];
+        auto &plain = stock.plain[p.id];
+        if (any_of(set.begin(), set.end(), same) || any_of(plain.begin(), plain.end(), same))
+          continue;
+        Profile f(p.id, z.s.shapes[p.id], p.a + turn, false, 0, false, true);
+        if (!f.size() || f.size() > H)
+          continue;
+        z.s.sampleChords(f, z.s.shapes[p.id], z.slack);
+        set.emplace_back(f);
+      }
     for (auto &p : b.plan.poses) {
       Piece q;
       q.id = p.id;
@@ -209,6 +237,25 @@ struct Patch {
     }
     return sum / f.size();
   }
+  // Mean empty height above and below a free piece, at most 40 mm each.
+  double tall(const Turn &q, int y, double x) const {
+    const int most = max(1, int(40 / dy));
+    int sum = 0;
+    for (int c = 0; c < Turn::columns; ++c) {
+      const double at = x + q.f.w * (c + .5) / Turn::columns;
+      auto empty = [&](int j) {
+        if (j < 0 || j >= H)
+          return false;
+        const auto g = find_if(room[j].begin(), room[j].end(), [&](auto &a) { return a.r > at; });
+        return g != room[j].end() && g->l < at;
+      };
+      for (int k = 0; k < most && empty(y + q.high[c] + 1 + k); ++k)
+        ++sum;
+      for (int k = 0; k < most && empty(y + q.low[c] - 1 - k); ++k)
+        ++sum;
+    }
+    return sum * dy / Turn::columns;
+  }
   // Tightest place for a type with its left side in the given box.
   Spot search(int id, double x0, double x1, int y0, int y1, bool leftmost) {
     Spot best;
@@ -220,6 +267,8 @@ struct Patch {
         if (leftmost)
           v = .3 * v + .1 * x;
         v -= bonus;
+        if (v < best.score)
+          v += (leftmost ? .3 : 1) * tall(q, y, x);
         if (v < best.score)
           best = {&f, y, x, v};
       };
@@ -235,9 +284,18 @@ struct Patch {
     };
     for (auto &q : stock.plain[id])
       look(q);
-    if (auto &set = stock.tilted[id]; !set.empty())
-      for (int t = 0; t < 3; ++t)
+    auto some = [&](const vector<Turn> &set, int most) {
+      for (int t = 0; t < most; ++t)
         look(set[rng() % set.size()]);
+    };
+    if (auto &set = stock.tilted[id]; !set.empty())
+      some(set, 3);
+    // A piece from a lane fits best beside that lane with the same rotation.
+    if (auto &set = lattice[id]; set.size() > 4)
+      some(set, 4);
+    else
+      for (auto &q : set)
+        look(q);
     return best;
   }
   // One joint void is worth more than many slivers.
@@ -309,12 +367,12 @@ struct Patch {
     for (int i : todo) {
       const int id = all[i].id;
       turns.push_back({-stock.area[id] * exp(noise * (rng() % 2001) / 1000.), i});
-      for (auto *set : {&stock.plain[id], &stock.tilted[id]})
+      for (auto *set : initializer_list<const vector<Turn> *>{&stock.plain[id], &stock.tilted[id], &lattice[id]})
         for (auto &t : *set)
           longest = max(longest, t.f.w), tallest = max(tallest, t.f.size());
     }
     sort(turns.begin(), turns.end());
-    open(y0 - 15, y1 + tallest, x0 - 60, x1 + longest);
+    open(y0 - 27, y1 + tallest + 12, x0 - 60, x1 + longest);
     const bool leftmost = rng() % 3 == 0;
     vector<char> hopeless(stock.area.size());
     vector<int> added;

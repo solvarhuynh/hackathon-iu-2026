@@ -20,6 +20,9 @@ export type Step = {
   note?: string;
   source: Source;
   branch?: true;
+  /** Từ khi có hai hướng chạy cùng lúc. `ground`: số bộ hướng 1 giữ trên tấm mẫu.
+   *  `one`, `two`: số bộ mỗi hướng tìm ra trên 200 tấm, đếm từ nhật ký `log`. */
+  race?: { ground: number; one?: number; two?: number; log: string; ver?: string };
 };
 
 const B = "models/benchmarks/";
@@ -168,10 +171,11 @@ export const STEPS: Step[] = [
     name: "Ghép làn",
     date: "23/12/2026",
     by: "Nghĩa",
-    text: "Lồng các mảnh cùng loại thành làn dài, rồi chồng các làn cho vừa khổ 1,5 m. Chạy song song với cách cũ.",
+    text: "Mở hướng 2: lồng các mảnh cùng loại thành làn dài, rồi chồng các làn cho vừa khổ 1,5 m. Hướng 1 vẫn chạy cùng lúc.",
     kits: 3922, util: 84.68, waste: 275.69, seconds: 110,
     note: "Cùng mã này đo trên Modal được 84,77%. Các bước sau so với số đó.",
     source: { csv: R + "lanes-200.csv", n: "n" },
+    race: { ground: 35, log: R + "modal-1k/results.jsonl" },
   },
   {
     name: "Ghép làn, bản 2",
@@ -189,6 +193,7 @@ export const STEPS: Step[] = [
     text: "Giãn nhẹ một hàng để hai hàng khác loại cùng nhịp và cài vào nhau. Làn được đặt ở bất kỳ đâu trên tấm.",
     kits: 3980, util: 85.88, waste: 254.09, seconds: 116,
     source: { csv: R + "2026-12-24-khop-moi-noi/holdout-200.csv", n: "n_v4", area: "kit_area_mm2" },
+    race: { ground: 35, one: 3818, two: 162, log: R + "2026-12-24-khop-moi-noi/full-holdout.jsonl", ver: "v4" },
   },
   {
     name: "Khớp đầu làn",
@@ -197,6 +202,7 @@ export const STEPS: Step[] = [
     text: "Chấm khoảng 100.000 cách ghép mỗi giây chỉ bằng đường viền hai đầu làn. Chỗ nào khớp mới dựng nháp.",
     kits: 3985, util: 86.04, waste: 251.35, seconds: 116,
     source: { csv: R + "2026-12-24-khop-moi-noi/holdout-200.csv", n: "n_moi", area: "kit_area_mm2" },
+    race: { ground: 35, one: 3837, two: 148, log: R + "2026-12-24-khop-moi-noi/full-holdout.jsonl", ver: "new" },
   },
   {
     name: "Thêm kiểu mép làn",
@@ -206,6 +212,7 @@ export const STEPS: Step[] = [
     kits: 3996, util: 86.27, waste: 247.08, seconds: 116,
     note: "Trên đủ 1.000 tấm công khai đạt 86,22%.",
     source: { csv: R + "2026-12-25-mep-lan/holdout-200.csv", n: "n_moi", area: "kit_area_mm2" },
+    race: { ground: 36, one: 3840, two: 156, log: R + "2026-12-25-mep-lan/full-1000.jsonl", ver: "edge" },
   },
   {
     name: "Sửa cục bộ bản nháp",
@@ -215,6 +222,7 @@ export const STEPS: Step[] = [
     kits: 4001, util: 86.37, waste: 245.38, seconds: 116,
     note: "Trên đủ 1.000 tấm công khai đạt 86,44%.",
     source: { csv: R + "2026-12-25-sua-cuc-bo/holdout-200.csv", n: "n_moi", area: "kit_area_mm2" },
+    race: { ground: 36, one: 3838, two: 163, log: R + "2026-12-25-sua-cuc-bo/full-1000.jsonl", ver: "patch2" },
   },
   {
     name: "Vải một chiều",
@@ -312,7 +320,7 @@ export const NODES: Node[] = [
     gone(ONE_WAY),
   ]),
 
-  node("fork", COL, 7.8, [s(17, "Chạy song song", "Mở thêm vài tiến trình bên cạnh lịch cũ."), gone(LANE)]),
+  node("fork", COL, 7.8, [s(17, "Chạy song song", "Hướng 1 vẫn chạy, mở thêm vài tiến trình cho hướng 2."), gone(LANE)]),
   node("lanes", 2 * COL, 7.8, [
     s(17, "Lồng mảnh thành làn", "Hai mảnh quay ngược đầu cài vào nhau, lặp thành làn."),
     s(18, "Lồng làn, thử 360 góc", "Mỗi loại mảnh thử 360 góc, cách nhau 0,5°."),
